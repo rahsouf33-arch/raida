@@ -1,0 +1,837 @@
+/* رائدة — Raida · question renderers (one engine for every subject)
+   Every renderer returns { el, credit, fix, answered }:
+     credit()  -> 0..1 fraction of the question's points earned
+     fix()     -> text shown after correction, '' when nothing to show
+     answered()-> true when the child has given an answer                    */
+(function () {
+  'use strict';
+  var R = (window.RAIDA_TYPES = {});
+  var LTR_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'];
+
+  function el(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
+  }
+  function norm(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u0610-\u061A\u064B-\u0652\u0640]/g, '') // tashkeel + tatweel
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/[’`]/g, "'").replace(/[.,!?;:،؛]/g, '')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function normLatin(s) {
+    return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[’`]/g, "'").replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  R.norm = norm;
+  R.normLatin = normLatin;
+
+
+  /* ---------- melange stable, derive de l'identifiant de la question ------
+     Le meme exercice garde le meme ordre pendant toute la session, mais
+     l'ordre n'est jamais celui de la reponse.                              */
+  function hash32(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function seededShuffle(arr, seed) {
+    var r = arr.slice(), h = hash32(String(seed || 'raida'));
+    function rnd() { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; }
+    for (var i = r.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1)), t = r[i]; r[i] = r[j]; r[j] = t;
+    }
+    return r;
+  }
+  function shuffledNotSorted(n, seed) {
+    var idx = [];
+    for (var i = 0; i < n; i++) idx.push(i);
+    var out = seededShuffle(idx, seed);
+    var same = out.every(function (v, k) { return v === k; });
+    if (same && n > 1) out = out.slice(1).concat(out.slice(0, 1));
+    return out;
+  }
+  R.seededShuffle = seededShuffle;
+  R.shuffledNotSorted = shuffledNotSorted;
+
+  function shuffle(a) {
+    var r = a.slice(), i, j, t;
+    for (i = r.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = r[i]; r[i] = r[j]; r[j] = t; }
+    return r;
+  }
+  R.shuffle = shuffle;
+
+  var SHAPE_CH = '\u25B2\u25BC\u25A0\u25A1\u25CF\u25CB\u25C6\u25C7\u2605\u2606\u25B3\u25BD\u25C1\u25B7\u25B6\u25C0\u25AA\u25AB\u25FC\u25FB';
+  var SHAPE_RUN = new RegExp('^(.*?)((?:[\\s]*[' + SHAPE_CH + '?\u061F]){3,}\\s*)$');
+  /* une suite de figures en fin d'enonce passe sur sa propre ligne, jamais coupee */
+  function splitShapes(line) {
+    var m = String(line).match(SHAPE_RUN);
+    if (!m) return null;
+    var head = m[1].replace(/[:\u060C,\s]+$/, '');
+    if (!head) return null;
+    return { head: head, shapes: m[2].trim() };
+  }
+  R.splitShapes = splitShapes;
+
+  function promptEl(b, dir) {
+    var p = el('div', 'q-prompt');
+    p.dir = dir || 'rtl';
+    if (b.prompt_note) {
+      var n = el('div', 'muted');
+      n.style.fontSize = '.88rem';
+      n.style.fontWeight = '600';
+      n.textContent = b.prompt_note;
+      p.appendChild(n);
+    }
+    var body = el('div');
+    String(b.prompt || '').split('\n').forEach(function (line) {
+      /* la virgule colle au nombre qui la precede */
+      line = String(line).replace(/\s+([,\u060C])\s*/g, '$1 ');
+      var sp = splitShapes(line);
+      if (sp) {
+        var t = el('div', null, sp.head);
+        t.dir = /[\u0600-\u06FF]/.test(sp.head) ? (b.dir || 'rtl') : (b.dir || 'ltr');
+        body.appendChild(t);
+        var sl = el('div', 'shp-line', sp.shapes);
+        sl.dir = 'ltr';
+        body.appendChild(sl);
+        return;
+      }
+      var ln = el('div', null, line);
+      var arabic = /[\u0600-\u06FF]/.test(line);
+      ln.dir = arabic ? (b.dir || 'rtl') : (b.dir || 'ltr');
+      body.appendChild(ln);
+    });
+    p.appendChild(body);
+    return p;
+  }
+  R.promptEl = promptEl;
+
+  /* ---------------- choice (one answer) ---------------- */
+  R.choice = function (b, st, onChange) {
+    var wrap = el('div'), opts = el('div', 'opts' + (b.row ? ' one-row' : ''));
+    var dir = b.dir || 'rtl';
+    var list = shuffle(b.options);
+    list.forEach(function (o, i) {
+      var btn = el('button', 'opt');
+      btn.type = 'button';
+      btn.dir = dir;
+      var k = el('span', 'key', (dir === 'ltr' ? String.fromCharCode(65 + i) : (LTR_LETTERS[i] || String(i + 1))));
+      btn.appendChild(k);
+      btn.appendChild(el('span', null, o));
+      btn.onclick = function () {
+        if (st.locked) return;
+        st.value = o;
+        Array.prototype.forEach.call(opts.children, function (c) { c.classList.toggle('sel', c === btn); });
+        onChange();
+      };
+      btn.dataset.value = o;
+      opts.appendChild(btn);
+    });
+    if (b.pic) {
+      var picEl = el('div', 'choice-pic', b.pic);
+      wrap.appendChild(picEl);
+    }
+    wrap.appendChild(opts);
+    return {
+      el: wrap,
+      credit: function () { return st.value != null && st.value === b.answer ? 1 : 0; },
+      answered: function () { return st.value != null; },
+      mark: function (good) {
+        Array.prototype.forEach.call(opts.children, function (c) {
+          c.disabled = true;
+          if (c.dataset.value === b.answer) c.classList.add('ok');
+          else if (c.dataset.value === st.value) c.classList.add('no');
+          c.classList.remove('sel');
+        });
+      },
+      fix: function () { return st.value === b.answer ? '' : 'الجواب الصحيح: ' + b.answer; }
+    };
+  };
+
+  /* ---------------- multi (several answers, good-bad) ---------------- */
+  R.multi = function (b, st, onChange) {
+    var wrap = el('div'), opts = el('div', 'opts');
+    var dir = b.dir || 'rtl';
+    st.pick = st.pick || [];
+    shuffle(b.options).forEach(function (o, i) {
+      var btn = el('button', 'opt');
+      btn.type = 'button';
+      btn.dir = dir;
+      btn.dataset.value = o;
+      btn.appendChild(el('span', 'key', LTR_LETTERS[i] || String(i + 1)));
+      btn.appendChild(el('span', null, o));
+      if (st.pick.indexOf(o) >= 0) btn.classList.add('sel');
+      btn.onclick = function () {
+        if (st.locked) return;
+        var k = st.pick.indexOf(o);
+        if (k >= 0) st.pick.splice(k, 1); else st.pick.push(o);
+        btn.classList.toggle('sel');
+        onChange();
+      };
+      opts.appendChild(btn);
+    });
+    wrap.appendChild(opts);
+    var note = el('div', 'multi-note', 'يمكن اختيار أكثر من جواب.');
+    wrap.appendChild(note);
+    var total = b.answers.length;
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0, bad = 0;
+        st.pick.forEach(function (v) { if (b.answers.indexOf(v) >= 0) good++; else bad++; });
+        return Math.max(0, good - bad) / total;
+      },
+      answered: function () { return st.pick.length > 0; },
+      mark: function () {
+        Array.prototype.forEach.call(opts.children, function (c) {
+          c.disabled = true;
+          var v = c.dataset.value, isY = b.answers.indexOf(v) >= 0, picked = st.pick.indexOf(v) >= 0;
+          c.classList.remove('sel');
+          if (isY) c.classList.add('ok');
+          else if (picked) c.classList.add('no');
+        });
+      },
+      fix: function () {
+        var missing = b.answers.filter(function (v) { return st.pick.indexOf(v) < 0; });
+        return missing.length ? 'الجواب الصحيح: ' + b.answers.join(' · ') : '';
+      }
+    };
+  };
+
+  /* ---------------- fill (inline blanks; numeric or text) ---------------- */
+  /* b.prompt uses {} or {0},{1}... ; b.answers is a list of strings */
+  R.fill = function (b, st, onChange) {
+    var wrap = el('div');
+    st.vals = st.vals || [];
+    var inputs = [];
+    var idx = 0;
+    String(b.prompt || '').split('\n').forEach(function (line) {
+      line = String(line).replace(/\s+([,\u060C])\s*/g, '$1 ');
+      var parts = line.split(/\{\d*\}|_{2,}/);
+      var row = el('div', 'eq-row');
+      var arabic = /[\u0600-\u06FF]/.test(line);
+      row.dir = b.dir || (arabic ? 'rtl' : 'ltr');
+      if (!parts.some(function (x) { return String(x).trim(); })) row.classList.add('solo-blank');
+      var rowTxt = parts.join('').trim();
+      if (/[0-9\u0660-\u0669]/.test(rowTxt) && rowTxt.length <= 30) row.classList.add('oneline');
+      if (parts.length > 2) row.classList.add('multi');
+      parts.forEach(function (part, i) {
+        if (part) row.appendChild(el('span', /^[,\u060C;\u061B]/.test(part) ? 'punct' : null, part));
+        if (i < parts.length - 1) {
+          var k = idx++;
+          var inp = el('input', 'blank-in ltr');
+          inp.type = 'text';
+          inp.inputMode = b.numeric === false ? 'text' : 'numeric';
+          inp.autocomplete = 'off';
+          inp.setAttribute('aria-label', 'الفراغ ' + (k + 1));
+          inp.dataset.k = k;
+          inp.value = st.vals[k] == null ? '' : st.vals[k];
+          inp.oninput = (function (kk, node) {
+            return function () { st.vals[kk] = node.value; onChange(); };
+          })(k, inp);
+          inputs.push(inp);
+          row.appendChild(inp);
+        }
+      });
+      wrap.appendChild(row);
+    });
+    if (b.bank && b.bank.length) {
+      var bankEl = el('div', 'bank');
+      var chips = [];
+      inputs.forEach(function (i) {
+        i.readOnly = true;
+        i.classList.add('tap-slot', 'no-pad');
+        if (!i.value) i.placeholder = '؟';
+      });
+      function syncChips() {
+        chips.forEach(function (c) {
+          var hit = inputs.some(function (i) { return i.value && i.value === c.textContent; });
+          c.classList.toggle('on', hit);
+          c.setAttribute('aria-pressed', hit ? 'true' : 'false');
+        });
+      }
+      shuffle(b.bank).forEach(function (w) {
+        var c = el('button', 'chip', w);
+        c.type = 'button';
+        c.onclick = function () {
+          if (st.locked) return;
+          var t = null;
+          for (var i = 0; i < inputs.length; i++) { if (!inputs[i].value) { t = inputs[i]; break; } }
+          if (!t) t = inputs[0];
+          t.value = w;
+          st.vals[+t.dataset.k] = w;
+          syncChips();
+          onChange();
+        };
+        chips.push(c);
+        bankEl.appendChild(c);
+      });
+      wrap.insertBefore(bankEl, wrap.firstChild);
+      inputs.forEach(function (i) {
+        i.onclick = function () {
+          if (st.locked) return;
+          i.value = '';
+          st.vals[+i.dataset.k] = '';
+          syncChips();
+          onChange();
+        };
+      });
+      syncChips();
+    }
+    if (b.unit) wrap.appendChild(el('div', 'muted', b.unit));
+    function ok1(v, a) {
+      if (v == null || String(v).trim() === '') return false;
+      if (b.numeric === false) return norm(v) === norm(a) || normLatin(v) === normLatin(a);
+      return String(v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\s/g, '') === String(a);
+    }
+    var inst = {
+      el: wrap,
+      credit: function () {
+        var ws = b.weights || b.answers.map(function () { return 1; });
+        var tot = 0, got = 0;
+        b.answers.forEach(function (a, i) {
+          var w = ws[i] == null ? 1 : ws[i];
+          tot += w;
+          if (ok1(st.vals[i], a)) got += w;
+        });
+        return tot ? got / tot : 0;
+      },
+      answered: function () { return st.vals.some(function (v) { return v != null && String(v).trim() !== ''; }); },
+      mark: function () {
+        inputs.forEach(function (inp, i) {
+          inp.disabled = true;
+          inp.classList.add(ok1(st.vals[i], b.answers[i]) ? 'ok' : 'no');
+        });
+      },
+      fix: function () { return 'الجواب: ' + b.answers.join(' · '); }
+    };
+    var numericFill = inputs.length && !(b.bank && b.bank.length) &&
+      b.answers.every(function (a) { return /^[\d.,\u0660-\u0669]+$/.test(String(a).trim()); });
+    if (numericFill) {
+      var groups = b.answers.map(function (a, i) {
+        return { inputs: inputs[i] ? [inputs[i]] : [], answer: String(a) };
+      }).filter(function (g) { return g.inputs.length; });
+      /* les maths se tapent a la tablette ; les autres matieres choisissent */
+      var isMath = /^math/.test(String(b.id || ''));
+      return R.numUI(inst, groups, st, onChange, !isMath);
+    }
+    return inst;
+  };
+
+  /* ---------------- select (one row, tap the right word) ---------------- */
+  R.select = function (b, st, onChange) {
+    var wrap = el('div');
+    var lbl = el('div', 'lbl', b.prompt || '');
+    lbl.dir = b.dir || 'rtl';
+    var row = el('div', 'opt-chips');
+    var btns = [];
+    shuffle(b.options).forEach(function (o) {
+      var c = el('button', 'opt-chip', o);
+      c.type = 'button';
+      c.dataset.value = o;
+      if (st.value === o) c.classList.add('sel');
+      c.onclick = function () {
+        if (st.locked) return;
+        st.value = (st.value === o) ? null : o;
+        btns.forEach(function (x) { x.classList.toggle('sel', st.value != null && x.dataset.value === st.value); });
+        onChange();
+      };
+      btns.push(c);
+      row.appendChild(c);
+    });
+    wrap.appendChild(lbl);
+    wrap.appendChild(row);
+    return {
+      el: wrap,
+      credit: function () { return st.value === b.answer ? 1 : 0; },
+      answered: function () { return !!st.value; },
+      mark: function () {
+        btns.forEach(function (c) {
+          c.disabled = true;
+          if (c.dataset.value === b.answer) c.classList.add('ok');
+          else if (c.dataset.value === st.value) c.classList.add('no');
+        });
+      },
+      fix: function () { return st.value === b.answer ? '' : 'الجواب: ' + b.answer; }
+    };
+  };
+
+  /* ---------------- match (rows of dropdowns or word-bank slots) ---------------- */
+  R.match = function (b, st, onChange) {
+    var wrap = el('div');
+    st.vals = st.vals || [];
+    var pairs = b.pairs || [];
+    var opts = b.options || b.extra && b.extra.length
+      ? b.options
+      : uniq(pairs.map(function (p) { return p[1]; }).concat(b.extra || []));
+    function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+    var rows = [], selects = [];
+    if (b.mode === 'slot') {
+      var bank = el('div', 'bank');
+      var used = function (v) { return st.vals.indexOf(v) >= 0; };
+      R.shuffledNotSorted(opts.length, (b.id || 'match') + ':bank').map(function (k) { return opts[k]; }).forEach(function (o) {
+        var c = el('button', 'chip', o);
+        c.type = 'button';
+        c.dataset.value = o;
+        c.onclick = function () {
+          if (st.locked) return;
+          st.pickWord = o;
+          Array.prototype.forEach.call(bank.children, function (x) { x.classList.toggle('sel', x === c); });
+        };
+        bank.appendChild(c);
+      });
+      wrap.appendChild(bank);
+      var slotBox = el('div', 'slot-rows');
+      wrap.appendChild(slotBox);
+      function paintSlots() {
+        slotBox.innerHTML = '';
+        pairs.forEach(function (p, i) {
+          var row = el('div', 'sel-row');
+          row.dir = b.dir || 'rtl';
+          var lbl = el('span', 'lbl');
+          if (b.pairImg && b.pairImg[i] && b.pairImg[i][0]) {
+            var pim = el('img', 'pair-thumb');
+            pim.src = b.pairImg[i][0];
+            pim.alt = p[0] || '';
+            lbl.appendChild(pim);
+            if (p[0]) lbl.appendChild(el('span', null, p[0]));
+          } else {
+            lbl.textContent = p[0];
+          }
+          row.appendChild(lbl);
+          var slot = el('button', 'slot' + (st.vals[i] ? ' f' : ''), st.vals[i] || '…');
+          slot.type = 'button';
+          slot.onclick = function () {
+            if (st.locked) return;
+            if (st.pickWord) { st.vals[i] = st.pickWord; st.pickWord = null; }
+            else st.vals[i] = '';
+            paintSlots();
+            onChange();
+          };
+          row.appendChild(slot);
+          slotBox.appendChild(row);
+        });
+      }
+      paintSlots();
+      return {
+        el: wrap,
+        credit: function () {
+          var good = 0;
+          pairs.forEach(function (p, i) { if (st.vals[i] === p[1]) good++; });
+          return good / pairs.length;
+        },
+        answered: function () { return st.vals.filter(Boolean).length > 0; },
+        mark: function () {
+          Array.prototype.forEach.call(wrap.querySelectorAll('.slot'), function (s, i) {
+            s.classList.add(st.vals[i] === pairs[i][1] ? 'ok' : 'no');
+          });
+        },
+        fix: function () { return 'الأجوبة: ' + pairs.map(function (p) { return p[0] + ' ← ' + p[1]; }).join(' · '); }
+      };
+    }
+    var optOrder = R.shuffledNotSorted(opts.length, (b.id || 'match') + ':rows');
+    var optShown = optOrder.map(function (k) { return opts[k]; });
+    pairs.forEach(function (p, i) {
+      var row = el('div', 'sel-row');
+      row.dir = b.dir || 'rtl';
+      var lbl = el('span', 'lbl');
+      if (b.pairImg && b.pairImg[i] && b.pairImg[i][0]) {
+        var pim = el('img');
+        pim.src = b.pairImg[i][0];
+        pim.alt = p[0] || '';
+        pim.style.maxHeight = '58px';
+        pim.style.borderRadius = '10px';
+        pim.style.verticalAlign = 'middle';
+        lbl.appendChild(pim);
+      } else {
+        lbl.textContent = p[0];
+      }
+      row.appendChild(lbl);
+      var sel = el('select');
+      sel.dir = b.dir || 'rtl';
+      var f = el('option', null, '…'); f.value = ''; sel.appendChild(f);
+      optShown.forEach(function (o) { var op = el('option', null, o); op.value = o; sel.appendChild(op); });
+      if (st.vals[i] != null) sel.value = st.vals[i];
+      sel.onchange = function () { st.vals[i] = sel.value; onChange(); };
+      row.appendChild(sel);
+      selects.push(sel);
+      rows.push(row);
+      wrap.appendChild(row);
+    });
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0;
+        pairs.forEach(function (p, i) { if (st.vals[i] === p[1]) good++; });
+        return good / pairs.length;
+      },
+      answered: function () { return st.vals.filter(Boolean).length > 0; },
+      mark: function () {
+        selects.forEach(function (s, i) {
+          s.disabled = true;
+          var ok = st.vals[i] === pairs[i][1];
+          s.classList.add(ok ? 'ok' : 'no');
+          if (!ok) s.value = pairs[i][1];
+        });
+      },
+      fix: function () { return 'الأجوبة: ' + pairs.map(function (p) { return p[0] + ' ← ' + p[1]; }).join(' · '); }
+    };
+  };
+
+  /* ---------------- link (tap a left item, then a right item) ----------------
+     Les deux colonnes sont reliées par une vraie flèche dessinée en SVG,
+     recalculée au redimensionnement. */
+  R.link = function (b, st, onChange) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var wrap = el('div', 'link-wrap');
+    var grid = el('div', 'link-grid');
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'link-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    var leftCol = el('div', 'link-col'), rightCol = el('div', 'link-col');
+    st.map = st.map || {};
+    var lefts = [], rights = [];
+
+    function fill(btn, text, img) {
+      if (img) {
+        var im = el('img', 'link-img');
+        im.src = img;
+        im.alt = text || '';
+        btn.appendChild(im);
+        if (text) btn.appendChild(el('span', 'link-txt', text));
+      } else {
+        btn.textContent = text;
+      }
+    }
+
+    (b.left || []).forEach(function (t, i) {
+      var btn = el('button', 'link-btn');
+      btn.type = 'button';
+      fill(btn, t, b.leftImg && b.leftImg[i]);
+      btn.onclick = function () {
+        if (st.locked) return;
+        st.sel = st.sel === i ? null : i;
+        paint();
+      };
+      btn.dataset.orig = String(i);
+      lefts.push(btn);
+      leftCol.appendChild(btn);
+    });
+    var rightOrder = R.shuffledNotSorted((b.right || []).length, b.id || 'link');
+    var shownToOrig = rightOrder;            /* position affichee -> index d'origine */
+    var origToShown = {};
+    rightOrder.forEach(function (orig, pos) { origToShown[orig] = pos; });
+    rightOrder.forEach(function (j) {
+      var t = (b.right || [])[j];
+      var btn = el('button', 'link-btn');
+      btn.type = 'button';
+      fill(btn, t, b.rightImg && b.rightImg[j]);
+      btn.dataset.orig = String(j);
+      btn.onclick = function () {
+        if (st.locked || st.sel == null) return;
+        /* comme la page d'origine : deux éléments peuvent viser la même case
+           (les exercices du labo ont parfois deux réponses identiques) */
+        st.map[st.sel] = j;
+        st.sel = null;
+        paint();
+        onChange();
+      };
+      rights[j] = btn;
+      rightCol.appendChild(btn);
+    });
+
+    function paint() {
+      lefts.forEach(function (btn, i) {
+        btn.classList.toggle('sel', st.sel === i);
+        btn.classList.toggle('done', st.map[i] != null && st.sel !== i);
+      });
+      rights.forEach(function (btn, j) {
+        var used = false;
+        for (var k in st.map) if (st.map[k] === j) used = true;
+        btn.classList.toggle('used', used);
+      });
+      drawArrows();
+    }
+
+    function anchor(a, b2) {
+      /* on vise le bord intérieur de chaque bouton (celui qui regarde l'autre
+         colonne), pour que la flèche ne traverse jamais le texte */
+      var rtl = a.left > b2.left;
+      var ar = a.getBoundingClientRect ? a : null;
+      return { rtl: rtl };
+    }
+
+    function drawArrows() {
+      var box = grid.getBoundingClientRect();
+      if (!box.width) return;
+      svg.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
+      svg.setAttribute('width', box.width);
+      svg.setAttribute('height', box.height);
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      Object.keys(st.map).forEach(function (i) {
+        var j = st.map[i];
+        var A = lefts[i] && lefts[i].getBoundingClientRect();
+        var B = rights[j] && rights[j].getBoundingClientRect();
+        if (!A || !B) return;
+        var rightFirst = A.left > B.left;
+        var x1 = (rightFirst ? A.left : A.right) - box.left;
+        var x2 = (rightFirst ? B.right : B.left) - box.left;
+        var y1 = A.top + A.height / 2 - box.top;
+        var y2 = B.top + B.height / 2 - box.top;
+        var good = st.marked ? (b.answer[i] === j) : null;
+        var col = st.marked ? (good ? '#1e9e5a' : '#d6455d') : 'currentColor';
+        var path = document.createElementNS(NS, 'path');
+        var mx = (x1 + x2) / 2;
+        path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', col);
+        path.setAttribute('stroke-width', '3');
+        path.setAttribute('stroke-linecap', 'round');
+        if (!st.marked) path.setAttribute('class', 'arrow-live');
+        svg.appendChild(path);
+        var ang = Math.atan2(y2 - y1, x2 - x1);
+        var tip = document.createElementNS(NS, 'polygon');
+        var p1 = (x2 - 11 * Math.cos(ang - 0.42)) + ',' + (y2 - 11 * Math.sin(ang - 0.42));
+        var p2 = (x2 - 11 * Math.cos(ang + 0.42)) + ',' + (y2 - 11 * Math.sin(ang + 0.42));
+        tip.setAttribute('points', x2 + ',' + y2 + ' ' + p1 + ' ' + p2);
+        tip.setAttribute('fill', col);
+        svg.appendChild(tip);
+      });
+    }
+
+    grid.appendChild(leftCol);
+    grid.appendChild(rightCol);
+    wrap.appendChild(grid);
+    wrap.appendChild(svg);
+    wrap.appendChild(el('div', 'pair-note', 'المس عنصرا من العمود الأول ثم العنصر المقابل له؛ يرسم التطبيق السهم بينهما.'));
+    paint();
+    var ro = window.addEventListener('resize', function () { drawArrows(); });
+    requestAnimationFrame(drawArrows);
+    setTimeout(drawArrows, 250);
+
+    return {
+      el: wrap,
+      redraw: drawArrows,
+      credit: function () {
+        var good = 0;
+        b.answer.forEach(function (j, i) { if (st.map[i] === j) good++; });
+        return good / b.answer.length;
+      },
+      answered: function () { return Object.keys(st.map).length > 0; },
+      mark: function () {
+        st.marked = true;
+        st.sel = null;
+        lefts.forEach(function (btn, i) {
+          var ok = st.map[i] === b.answer[i];
+          btn.classList.add(ok ? 'done' : 'bad');
+          btn.classList.remove('sel');
+        });
+        rights.forEach(function (btn, j) {
+          btn.classList.remove('used');
+          btn.classList.add('dim');
+        });
+        drawArrows();
+      },
+      fix: function () {
+        return 'الأجوبة: ' + b.answer.map(function (j, i) { return (i + 1) + ' ← ' + (j + 1); }).join(' · ');
+      }
+    };
+  };
+
+  /* ---------------- check (case à cocher, comme dans les pages d'origine) --- */
+  R.check = function (b, st, onChange) {
+    var wrap = el('div');
+    if (Array.isArray(b.items) && b.items.length) {
+      if (b.pic) {
+        var pic = el('div', 'check-pic', b.pic);
+        wrap.appendChild(pic);
+      }
+      st.items = st.items || {};
+      var rows = [];
+      b.items.forEach(function (it, i) {
+        var row = el('label', 'check-row');
+        var box = el('input');
+        box.type = 'checkbox';
+        box.checked = !!st.items[i];
+        box.onchange = function () { st.items[i] = box.checked; onChange(); };
+        row.appendChild(box);
+        var txt = el('span', 'check-txt');
+        txt.dir = b.dir || 'ltr';
+        txt.textContent = typeof it === 'string' ? it : (it.text || '');
+        row.appendChild(txt);
+        wrap.appendChild(row);
+        rows.push({ row: row, box: box, i: i });
+      });
+      function want(i) { var it = b.items[i]; return typeof it === 'string' ? !!b.answers[i] : !!it.answer; }
+      return {
+        el: wrap,
+        credit: function () {
+          var good = 0;
+          b.items.forEach(function (it, i) { if (!!st.items[i] === want(i)) good++; });
+          return good / b.items.length;
+        },
+        answered: function () { return Object.keys(st.items).length > 0; },
+        mark: function () {
+          rows.forEach(function (r) {
+            r.box.disabled = true;
+            var ok = !!st.items[r.i] === want(r.i);
+            r.row.classList.add(ok ? 'ok' : 'no');
+            if (!ok) r.box.checked = want(r.i);
+          });
+        },
+        fix: function () {
+          var bad = rows.filter(function (r) { return !!st.items[r.i] !== want(r.i); }).length;
+          return bad ? 'راجع العبارات المعلَّمة' : '';
+        }
+      };
+    }
+    var row = el('label', 'check-row');
+    var box = el('input');
+    box.type = 'checkbox';
+    box.checked = !!st.checked;
+    box.onchange = function () { st.checked = box.checked; onChange(); };
+    row.appendChild(box);
+    var txt = el('span', 'check-txt');
+    txt.dir = b.dir || 'ltr';
+    txt.textContent = b.prompt || '';
+    row.appendChild(txt);
+    wrap.appendChild(row);
+    return {
+      el: wrap,
+      credit: function () { return (st.checked ? 1 : 0) === (b.answer ? 1 : 0) ? 1 : 0; },
+      answered: function () { return st.checked != null; },
+      mark: function () {
+        box.disabled = true;
+        var ok = (st.checked ? 1 : 0) === (b.answer ? 1 : 0);
+        row.classList.add(ok ? 'ok' : 'no');
+        if (!ok) box.checked = !!b.answer;
+      },
+      fix: function () {
+        var ok = (st.checked ? 1 : 0) === (b.answer ? 1 : 0);
+        return ok ? '' : (b.answer ? 'يجب تعليم العبارة ✔' : 'العبارة غير صحيحة، لا تُعلَّم');
+      }
+    };
+  };
+
+
+  /* ---------------- réponses numériques proposées en pastilles -------------
+     L'enfant choisit le résultat parmi quatre nombres visibles. La tablette
+     numérique reste disponible derrière window.RAIDA_NUMPAD = true.        */
+  R.numBank = function (ans) {
+    var s = String(ans);
+    var n = parseInt(s, 10);
+    var out = [s];
+    var cands = [];
+    if (!isNaN(n)) {
+      cands.push(String(n + 1), String(n - 1), String(n + 10), String(n - 10),
+                 String(n + 2), String(n - 2), String(n + 20));
+      var rev = s.split('').reverse().join('');
+      if (rev !== s && parseInt(rev, 10) > 0) cands.push(rev);
+      if (s.length > 1) cands.push(s.slice(0, -1) + '0');
+    }
+    for (var i = 0; i < cands.length && out.length < 4; i++) {
+      if (cands[i] !== s && parseInt(cands[i], 10) >= 0 && out.indexOf(cands[i]) < 0) out.push(cands[i]);
+    }
+    var seed = 0;
+    for (var k = 0; k < s.length; k++) seed += s.charCodeAt(k) * (k + 1);
+    var rot = seed % out.length;
+    return out.slice(rot).concat(out.slice(0, rot));
+  };
+
+  R.numUI = function (inst, groups, st, onChange, force) {
+    if (!force && window.RAIDA_NUMPAD !== true) return inst;   /* clavier du telephone par defaut */
+    var wrap = inst.el;
+    function setInputs(inputs, value) {
+      if (inputs.length === 1) {
+        inputs[0].value = value;
+        inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      var digits = String(value).split('');
+      inputs.forEach(function (inp, i) {
+        inp.value = digits[i] == null ? '' : digits[i];
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    groups.forEach(function (g) {
+      g.inputs.forEach(function (i) { i.style.display = 'none'; i.classList.add('no-pad'); });
+      var bank = R.numBank(g.answer);
+      var row = el('div', 'opt-chips num-chips');
+      g.btns = [];
+      bank.forEach(function (v) {
+        var c = el('button', 'opt-chip ltr', v);
+        c.type = 'button';
+        c.onclick = function () {
+          if (st && st.locked) return;
+          setInputs(g.inputs, v);
+          g.btns.forEach(function (x) { x.classList.toggle('sel', x === c); });
+          if (onChange) onChange();
+        };
+        g.btns.push(c);
+        row.appendChild(c);
+      });
+      wrap.appendChild(row);
+    });
+    var oldMark = inst.mark;
+    inst.mark = function () {
+      oldMark.call(inst);
+      groups.forEach(function (g) {
+        g.btns.forEach(function (c) {
+          c.disabled = true;
+          if (c.textContent === String(g.answer)) c.classList.add('ok');
+          else if (c.classList.contains('sel')) c.classList.add('no');
+        });
+      });
+    };
+    return inst;
+  };
+
+  /* ---------------- tap number pad ----------------
+     Aucun clavier : chaque case numérique se remplit en appuyant sur les
+     touches de la petite tablette affichée sous la question.               */
+  R.pads = function (root) {
+    if (window.RAIDA_NUMPAD === false) return;
+    var inputs = [].slice.call(root.querySelectorAll('input')).filter(function (i) {
+      var t = (i.type || 'text').toLowerCase();
+      return (t === 'text' || t === 'number') && !i.disabled
+        && !i.classList.contains('no-pad') && !i.classList.contains('free-text');
+    });
+    if (!inputs.length) return;
+    var active = inputs[0];
+    function mark() { inputs.forEach(function (i) { i.classList.toggle('pad-active', i === active); }); }
+    inputs.forEach(function (i) {
+      i.readOnly = true;
+      i.inputMode = 'none';
+      i.classList.add('tap-in');
+      i.addEventListener('focus', function () { active = i; mark(); });
+      i.addEventListener('click', function () { active = i; mark(); });
+    });
+    function fire(i) { i.dispatchEvent(new Event('input', { bubbles: true })); }
+    var pad = el('div', 'tap-pad');
+    function key(label, cls, fn) {
+      var b = el('button', 'pad-k' + (cls ? ' ' + cls : ''), label);
+      b.type = 'button';
+      b.onclick = fn;
+      pad.appendChild(b);
+    }
+    function put(d) {
+      if (!active || active.disabled) return;
+      var max = (active.maxLength > 0 && active.maxLength < 1000) ? active.maxLength : 99;
+      if (active.value.length >= max) return;
+      active.value += d;
+      fire(active);
+      var idx = inputs.indexOf(active);
+      if (active.value.length >= max && idx >= 0 && inputs[idx + 1]) { active = inputs[idx + 1]; mark(); }
+    }
+    ['1','2','3','4','5','6','7','8','9'].forEach(function (d) { key(d, null, function () { put(d); }); });
+    key('⌫', 'pad-del', function () { if (!active || active.disabled) return; active.value = active.value.slice(0, -1); fire(active); });
+    key('0', null, function () { put('0'); });
+    key('مسح', 'pad-clr', function () { if (!active || active.disabled) return; active.value = ''; fire(active); });
+    mark();
+    root.appendChild(pad);
+  };
+
+})();

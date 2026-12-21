@@ -1,0 +1,17 @@
+{
+  "name": "رائدة — نماذج روائز المستوى الثاني",
+  "short_name": "رائدة",
+  "description": "نماذج روائز للمستوى الثاني ابتدائي: خمس مواد، تصحيح آلي، نقطة على 10. تعمل بلا إنترنت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f2fb",
+  "theme_color": "#6a3d9a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
