@@ -1,0 +1,27 @@
+{
+  "name": "رائدة — تَمَارِينُ الدُّرُوسِ وَنَمَاذِجُ الرَّوَائِز",
+  "short_name": "رائدة",
+  "description": "المرحلة الثانية ابتدائي: العربية والرياضيات، تصحيح آلي، تعمل بلا إنترنت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f1e6",
+  "theme_color": "#1b2a4a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
