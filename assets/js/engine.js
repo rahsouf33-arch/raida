@@ -414,6 +414,39 @@
       app.appendChild(card);
     });
 
+    /* carte du site : les exercices et les modeles (site/index.html) */
+    var siteCard = el('button', 'stage on');
+    siteCard.type = 'button';
+    var scHead = el('div', 'st-head');
+    scHead.appendChild(el('div', 'st-num', '\u2605'));
+    var scTxt = el('div');
+    scTxt.appendChild(el('div', 'st-title', 'التَّمَارِينُ وَالنَّمَاذِجُ'));
+    scTxt.appendChild(el('div', 'st-sub', 'تَمَارِينُ الدُّرُوسِ وَنَمَاذِجُ الرَّوَائِزِ · بِلَا إِنْتَرْنِت'));
+    scHead.appendChild(scTxt);
+    siteCard.appendChild(scHead);
+    siteCard.appendChild(el('div', 'go', 'افتح ←'));
+    siteCard.onclick = function () { location.href = 'site/index.html'; };
+    app.appendChild(siteCard);
+
+    /* contact : e-mail et chaine telegram — un seul endroit a changer */
+    var CONTACT_EMAIL = 'rahsouf33@gmail.com';
+    var TELEGRAM_URL = 'https://t.me/raidamaroc';
+    var contact = el('div', 'home-contact');
+    contact.appendChild(el('div', 'hc-title', 'تَوَاصَلْ مَعَنَا'));
+    var cMail = el('a', 'hc-link', '\u2709\uFE0F ' + CONTACT_EMAIL);
+    cMail.href = 'mailto:' + CONTACT_EMAIL;
+    contact.appendChild(cMail);
+    if (TELEGRAM_URL.indexOf('PLACEHOLDER') < 0) {
+      var cTg = el('a', 'hc-link', '\u2708\uFE0F قَنَاةُ التِّلْغْرَام');
+      cTg.href = TELEGRAM_URL;
+      contact.appendChild(cTg);
+    } else {
+      contact.appendChild(el('div', 'hc-soon', '\u2708\uFE0F قَنَاةُ التِّلْغْرَام · يُضَافُ الرَّابِطُ قَرِيبًا'));
+    }
+    contact.appendChild(el('div', 'hc-nature', 'مَشْرُوعٌ غَيْرُ رِبْحِيّ · بِلَا إِعْلَانَات · بِلَا حِسَابَاتٍ وَلَا تَتَبُّع'));
+    contact.appendChild(el('div', 'hc-nature hc-src', 'الْكُودُ مُتَاحٌ عَلَى GitHub: github.com/rahsouf33-arch/raida'));
+    app.appendChild(contact);
+
     var foot = el('div', 'center muted');
     foot.style.margin = '18px 0 6px';
     foot.style.fontSize = '.85rem';
