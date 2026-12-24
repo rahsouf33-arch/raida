@@ -33,7 +33,8 @@
   var ICONS = {
     moon: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M21 13.2A8.6 8.6 0 1 1 10.8 3a7 7 0 0 0 10.2 10.2Z" fill="currentColor"/></svg>',
     sun: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></g></svg>',
-    speaker: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9.2v5.6h3.6L13 19V5L7.6 9.2H4Z" fill="currentColor"/><path d="M16.2 8.4a5.2 5.2 0 0 1 0 7.2" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M18.9 5.8a8.8 8.8 0 0 1 0 12.4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>'
+    speaker: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9.2v5.6h3.6L13 19V5L7.6 9.2H4Z" fill="currentColor"/><path d="M16.2 8.4a5.2 5.2 0 0 1 0 7.2" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M18.9 5.8a8.8 8.8 0 0 1 0 12.4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+    android: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 5.2c-3.9 0-7 2.6-7 5.8v6.4a1.4 1.4 0 0 0 1.4 1.4h11.2a1.4 1.4 0 0 0 1.4-1.4V11c0-3.2-3.1-5.8-7-5.8Zm-3.1 3.6a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm6.2 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"/><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8.4 4.6 6.6 2.4M15.6 4.6l1.8-2.2"/></g></svg>'
   };
   window.RAIDA_ICON = function (n) { return ICONS[n] || ''; };
 
@@ -229,6 +230,14 @@
     hello.style.color = '#cfd9ee';
     hello.onclick = function () { S.editName = true; route(); };
     top.appendChild(hello);
+    var dl = el('a', 'icon-btn');
+    dl.id = 'apk-btn';
+    dl.href = 'https://rahsouf33-arch.github.io/raida/raida.apk';
+    dl.setAttribute('download', '');
+    dl.setAttribute('aria-label', 'تحميل التطبيق على الأندرويد');
+    dl.title = 'تحميل التطبيق';
+    dl.innerHTML = ICONS.android;
+    top.appendChild(dl);
     var tb = el('button', 'icon-btn');
     tb.id = 'theme-btn';
     tb.type = 'button';
