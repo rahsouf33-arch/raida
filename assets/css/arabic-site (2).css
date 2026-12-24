@@ -1,0 +1,7 @@
+/* site wrapper for the app's arabic pages: the app's own engine and styles,
+   only given room for the school name on a 430 px screen */
+.top .hello{display:none}
+.top{padding:8px 6px;gap:6px}
+.top .back-btn,.top .home-btn{font-size:.8rem;padding:0 9px;min-height:34px}
+.top .icon-btn{width:34px;height:34px;min-height:34px}
+.top .prog b{font-size:.95rem}

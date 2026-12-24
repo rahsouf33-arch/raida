@@ -1,0 +1,18 @@
+/* site chrome: entry, stage and subject lists (shares raida.css tokens) */
+.hero{background:linear-gradient(180deg,#1b2a4a,#16233d);color:#fff;border-radius:var(--r);
+ padding:18px 16px;text-align:center;margin:0 0 14px}
+.hero h1{margin:0;font-size:27px;line-height:1.35}
+.hero p{margin:8px 0 0;font-size:15px;line-height:1.6;opacity:.93;font-weight:400}
+.sec-title{font-size:15px;color:var(--mut);font-weight:700;margin:6px 4px 9px}
+.picks{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}
+.pick{display:flex;align-items:center;gap:12px;background:var(--card);border:2px solid var(--line);
+ border-radius:var(--r);padding:12px 14px;color:var(--ink);text-decoration:none;
+ box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.pick:active{border-color:var(--accent);background:#fffdf6}
+.pick b{flex:0 0 46px;height:46px;border-radius:12px;background:var(--soft);color:var(--accent2);
+ display:flex;align-items:center;justify-content:center;font-size:23px;line-height:1}
+.pick .pt{display:block;font-weight:700;font-size:19.5px;line-height:1.4}
+.pick .ps{display:block;font-size:14px;color:var(--mut);line-height:1.5;margin-top:2px;font-weight:400}
+.pick .arrow{margin-inline-start:auto;color:#b9ab94;font-size:26px;line-height:1;padding-inline-start:4px}
+.pick.off{opacity:.6}
+.pick .ptxt{flex:1;min-width:0}
