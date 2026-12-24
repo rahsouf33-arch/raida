@@ -414,21 +414,7 @@
       app.appendChild(card);
     });
 
-    /* carte du site : les exercices et les modeles (site/index.html) */
-    var siteCard = el('button', 'stage on');
-    siteCard.type = 'button';
-    var scHead = el('div', 'st-head');
-    scHead.appendChild(el('div', 'st-num', '\u2605'));
-    var scTxt = el('div');
-    scTxt.appendChild(el('div', 'st-title', 'التَّمَارِينُ وَالنَّمَاذِجُ'));
-    scTxt.appendChild(el('div', 'st-sub', 'تَمَارِينُ الدُّرُوسِ وَنَمَاذِجُ الرَّوَائِزِ · بِلَا إِنْتَرْنِت'));
-    scHead.appendChild(scTxt);
-    siteCard.appendChild(scHead);
-    siteCard.appendChild(el('div', 'go', 'افتح ←'));
-    siteCard.onclick = function () { location.href = 'site/index.html'; };
-    app.appendChild(siteCard);
-
-    /* contact : e-mail et chaine telegram — un seul endroit a changer */
+    /* contact : e-mail et chaine telegram */
     var CONTACT_EMAIL = 'rahsouf33@gmail.com';
     var TELEGRAM_URL = 'https://t.me/raidamaroc';
     var contact = el('div', 'home-contact');
@@ -436,16 +422,23 @@
     var cMail = el('a', 'hc-link', '\u2709\uFE0F ' + CONTACT_EMAIL);
     cMail.href = 'mailto:' + CONTACT_EMAIL;
     contact.appendChild(cMail);
-    if (TELEGRAM_URL.indexOf('PLACEHOLDER') < 0) {
-      var cTg = el('a', 'hc-link', '\u2708\uFE0F قَنَاةُ التِّلْغْرَام');
-      cTg.href = TELEGRAM_URL;
-      contact.appendChild(cTg);
-    } else {
-      contact.appendChild(el('div', 'hc-soon', '\u2708\uFE0F قَنَاةُ التِّلْغْرَام · يُضَافُ الرَّابِطُ قَرِيبًا'));
-    }
+    var cTg = el('a', 'hc-link', '\u2708\uFE0F قَنَاةُ التِّلْغْرَام');
+    cTg.href = TELEGRAM_URL;
+    contact.appendChild(cTg);
     contact.appendChild(el('div', 'hc-nature', 'مَشْرُوعٌ غَيْرُ رِبْحِيّ · بِلَا إِعْلَانَات · بِلَا حِسَابَاتٍ وَلَا تَتَبُّع'));
     contact.appendChild(el('div', 'hc-nature hc-src', 'الْكُودُ مُتَاحٌ عَلَى GitHub: github.com/rahsouf33-arch/raida'));
     app.appendChild(contact);
+
+    /* bloc application : telecharger l'APK / ouvrir le site */
+    var appBox = el('div', 'home-contact');
+    appBox.appendChild(el('div', 'hc-title', 'التَّطْبِيق'));
+    var dlApk = el('a', 'hc-link', '\u2b07\ufe0f تَحْمِيلُ التَّطْبِيق');
+    dlApk.href = 'https://rahsouf33-arch.github.io/raida/raida.apk';
+    appBox.appendChild(dlApk);
+    var goSite = el('a', 'hc-link', '\u279c التَّوَجُّهُ إِلَى الْمَوْقِع');
+    goSite.href = 'https://rahsouf33-arch.github.io/raida/';
+    appBox.appendChild(goSite);
+    app.appendChild(appBox);
 
     var foot = el('div', 'center muted');
     foot.style.margin = '18px 0 6px';
@@ -509,8 +502,10 @@
         b.appendChild(txt);
         b.appendChild(el('div', 'badge-soon', 'قريبا'));
       } else {
-        txt.appendChild(el('div', 's-meta', (list.length === 1 ? 'نموذج واحد' : list.length + ' نماذج')
-          + ' · ' + stageNote(s, n)));
+        var metaTxt = (sid === 'math' && n === 2)
+          ? (list.length + ' تَمَارِينِ دُرُوسٍ · الْوَحْدَةُ الثَّانِيَة')
+          : (list.length === 1 ? 'نموذج واحد' : list.length + ' نماذج') + ' · ' + stageNote(s, n);
+        txt.appendChild(el('div', 's-meta', metaTxt));
         b.appendChild(txt);
         b.appendChild(el('div', 'chev', '‹'));
         var bests = list.map(function (m) { return best(sid, m.id); }).filter(function (v) { return v != null; });
