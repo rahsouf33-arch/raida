@@ -1,5 +1,5 @@
 /* رائدة — cache local seulement. Aucune requête réseau sortante. */
-const CACHE = 'raida-v7';
+const CACHE = 'raida-v8';
 const FILES = [
   './', './index.html', './manifest.json',
   './assets/css/app.css',
@@ -8,6 +8,7 @@ const FILES = [
   './assets/vendor/html2pdf.bundle.min.js',
   './data/arabic.data.js', './data/french.data.js', './data/science.data.js',
   './data/islamic.data.js', './data/math.data.js',
+  './assets/js/types-sheet.js', './papers/raida-p3.html',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'
 ];
 /* images et police : mises en cache au premier usage */
