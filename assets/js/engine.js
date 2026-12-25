@@ -892,7 +892,7 @@
   /* ---------- home ---------- */
   var STAGES = [
     { n: 1, name: 'المرحلة الأولى', sub: 'نماذج جاهزة · خمس مواد', live: true },
-    { n: 2, name: 'المرحلة الثانية', sub: 'اللغة العربية · الرياضيات', live: true },
+    { n: 2, name: 'المرحلة الثانية', sub: 'اللغة العربية · الرياضيات · النشاط العلمي', live: true },
     { n: 3, name: 'المرحلة الثالثة', sub: 'قريبا', live: false },
     { n: 4, name: 'المرحلة الرابعة', sub: 'قريبا', live: false }
   ];
@@ -1052,7 +1052,7 @@
     lv2.innerHTML = 'المستوى الثاني <i>ابتدائي</i>';
     hero.appendChild(lv2);
     hero.appendChild(el('p', null, n === 1 ? 'خمس مواد · تصحيح آلي · نقطة على 10'
-      : 'اللغة العربية · تصحيح فوري · بلا نقط'));
+      : 'ثلاث مواد · تصحيح فوري · نقطة على 10'));
     app.appendChild(hero);
     ORDER.forEach(function (sid) {
       var s = DATA[sid];
