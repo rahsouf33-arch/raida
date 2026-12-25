@@ -1767,6 +1767,18 @@
       });
       return box;
     }
+    if (t === 'table') {
+      if (b.prompt) box.appendChild(a4stem(b.prompt, b));
+      var tbank = a4el('div', 'a4-bank');
+      (b.items || []).forEach(function (w) { tbank.appendChild(a4el('span', 'a4-chip', w)); });
+      box.appendChild(tbank);
+      var trow = a4el('div', 'a4-tiles');
+      (b.columns || []).forEach(function (name) {
+        trow.appendChild(a4el('span', 'a4-tile', name + ' : ..............'));
+      });
+      box.appendChild(trow);
+      return box;
+    }
     if (t === 'choice' || t === 'multi' || t === 'select') {
       if (b.prompt) box.appendChild(a4stem(b.prompt, b));
       if (b.pic) box.appendChild(a4pic(b.pic));

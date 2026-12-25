@@ -1076,4 +1076,91 @@
       }
     };
   };
+  /* ---------------- table : classer des étiquettes dans des colonnes -------
+     b.columns : noms des colonnes · b.items : étiquettes · b.answer : colonne
+     de chaque étiquette. Tout est auto-noté : chaque étiquette bien placée
+     rapporte sa part des points du bloc.                                  */
+  R.table = function (b, st, onChange) {
+    var wrap = el('div', 'tbl-wrap');
+    st.put = st.put || [];
+    var items = b.items || [], cols = b.columns || [];
+    var bank = el('div', 'bank tbl-bank');
+    var grid = el('div', 'tbl-grid');
+    function paintBank() {
+      bank.innerHTML = '';
+      items.forEach(function (w, i) {
+        if (st.put[i] != null) return;
+        var c = el('button', 'chip' + (st.pick === i ? ' sel' : ''), w);
+        c.type = 'button';
+        c.dir = b.dir || 'rtl';
+        c.onclick = function () {
+          if (st.locked) return;
+          st.pick = (st.pick === i) ? null : i;
+          paintAll();
+          onChange();
+        };
+        bank.appendChild(c);
+      });
+      if (!bank.children.length) bank.appendChild(el('div', 'muted tbl-done', '✓'));
+    }
+    function paintGrid() {
+      grid.innerHTML = '';
+      cols.forEach(function (name, ci) {
+        var col = el('div', 'tbl-col');
+        var head = el('button', 'tbl-head', name);
+        head.type = 'button';
+        head.dir = b.dir || 'rtl';
+        head.onclick = function () {
+          if (st.locked || st.pick == null) return;
+          st.put[st.pick] = ci;
+          st.pick = null;
+          paintAll();
+          onChange();
+        };
+        col.appendChild(head);
+        var body = el('div', 'tbl-body');
+        items.forEach(function (w, i) {
+          if (st.put[i] !== ci) return;
+          var c = el('button', 'chip placed', w);
+          c.type = 'button';
+          c.dir = b.dir || 'rtl';
+          if (st.locked) c.classList.add(st.put[i] === b.answer[i] ? 'ok' : 'no');
+          c.onclick = function () {
+            if (st.locked) return;
+            st.put[i] = null;
+            paintAll();
+            onChange();
+          };
+          body.appendChild(c);
+        });
+        col.appendChild(body);
+        grid.appendChild(col);
+      });
+    }
+    function paintAll() { paintBank(); paintGrid(); }
+    paintAll();
+    wrap.appendChild(bank);
+    wrap.appendChild(grid);
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0;
+        items.forEach(function (w, i) { if (st.put[i] === b.answer[i]) good++; });
+        return items.length ? good / items.length : 0;
+      },
+      answered: function () {
+        return items.some(function (w, i) { return st.put[i] != null; });
+      },
+      mark: function () {
+        st.locked = true;
+        st.pick = null;
+        paintAll();
+      },
+      fix: function () {
+        return 'التصنيف: ' + items.map(function (w, i) {
+          return w + ' ← ' + (cols[b.answer[i]] || '');
+        }).join(' · ');
+      }
+    };
+  };
 })();
