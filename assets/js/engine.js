@@ -36,6 +36,7 @@
     speaker: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9.2v5.6h3.6L13 19V5L7.6 9.2H4Z" fill="currentColor"/><path d="M16.2 8.4a5.2 5.2 0 0 1 0 7.2" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M18.9 5.8a8.8 8.8 0 0 1 0 12.4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
     menu: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></g></svg>',
     close: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></g></svg>',
+    github: '<svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>',
     web: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.4 12h17.2" stroke="currentColor" stroke-width="1.9"/><path d="M12 3.4c2.3 2.4 3.5 5.3 3.5 8.6S14.3 18.2 12 20.6c-2.3-2.4-3.5-5.3-3.5-8.6S9.7 5.8 12 3.4Z" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
     share: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 16V4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8 7.5 12 3.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 13v6.2a1.3 1.3 0 0 0 1.3 1.3h10.4a1.3 1.3 0 0 0 1.3-1.3V13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     info: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 10.8v5.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.15" fill="currentColor"/></svg>',
@@ -43,7 +44,9 @@
     mail: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5.6" width="18" height="12.8" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.2 7.6 11.1 12.7a1.5 1.5 0 0 0 1.8 0l6.9-5.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
     telegram: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.7"/><g transform="translate(12 12) scale(.56) translate(-12 -12)"><path d="M21.6 3.1 2.9 10.4a.7.7 0 0 0 .05 1.32l4.9 1.75 1.75 4.9a.7.7 0 0 0 1.32.05L21.6 3.1Z" fill="currentColor"/><path d="M21.6 3.1 8.4 13.5l.85 3.4" fill="none" stroke="var(--card)" stroke-width="1.2" stroke-linecap="round"/></g></svg>',
     update: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M19.6 14.4A8.2 8.2 0 1 1 19.4 8.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.6 3.6v5.6h-5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    android: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 5.2c-3.9 0-7 2.6-7 5.8v6.4a1.4 1.4 0 0 0 1.4 1.4h11.2a1.4 1.4 0 0 0 1.4-1.4V11c0-3.2-3.1-5.8-7-5.8Zm-3.1 3.6a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm6.2 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"/><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8.4 4.6 6.6 2.4M15.6 4.6l1.8-2.2"/></g></svg>'
+    android: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 5.2c-3.9 0-7 2.6-7 5.8v6.4a1.4 1.4 0 0 0 1.4 1.4h11.2a1.4 1.4 0 0 0 1.4-1.4V11c0-3.2-3.1-5.8-7-5.8Zm-3.1 3.6a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm6.2 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"/><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8.4 4.6 6.6 2.4M15.6 4.6l1.8-2.2"/></g></svg>',
+    star: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.4l2.65 5.4 5.95.86-4.3 4.2 1.02 5.94L12 17l-5.32 2.8L7.7 13.86 3.4 9.66l5.95-.86Z" fill="currentColor"/></svg>',
+    starBig: '<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M12 3.4l2.65 5.4 5.95.86-4.3 4.2 1.02 5.94L12 17l-5.32 2.8L7.7 13.86 3.4 9.66l5.95-.86Z" fill="currentColor"/></svg>'
   };
   window.RAIDA_ICON = function (n) { return ICONS[n] || ''; };
 
@@ -403,6 +406,109 @@
     box.focus();
   }
 
+  /* ---------- rate the app ---------- */
+  function ratingSheet() {
+    var ov = el('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:110;display:grid;place-items:center;padding:18px';
+    var box = el('div');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'قيّم رائدة');
+    box.style.cssText = 'background:var(--card);color:var(--ink);border-radius:20px;border:2px solid var(--line);' +
+      'padding:16px 14px 14px;max-width:320px;width:100%;box-shadow:var(--shadow-lg);text-align:center';
+    var h = el('div', null, 'قيّم رَائِدَة');
+    h.style.cssText = 'font-weight:900;font-size:1.1rem';
+    box.appendChild(h);
+    var sub = el('div', null, 'خَمْسُ نُجُوم، وَكُلُّ كَلِمَةٍ تَسْمَعُهَا رَائِدَة');
+    sub.style.cssText = 'font-size:.8rem;color:var(--muted);margin-top:5px;line-height:1.7';
+    box.appendChild(sub);
+
+    var row = el('div');
+    row.style.cssText = 'display:flex;justify-content:center;gap:6px;margin:12px 0 2px;direction:ltr';
+    var stars = [], chosen = 0;
+    function paint() {
+      stars.forEach(function (b, k) { b.style.color = (k < chosen) ? 'var(--accent)' : 'rgba(128,128,128,.4)'; });
+    }
+    for (var i = 1; i <= 5; i++) {
+      (function (i) {
+        var b = el('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', i + ' من 5');
+        b.setAttribute('data-star', String(i));
+        b.style.cssText = 'background:transparent;border:0;padding:1px;cursor:pointer;line-height:0';
+        b.innerHTML = ICONS.starBig;
+        b.onclick = function () { chosen = i; paint(); };
+        stars.push(b); row.appendChild(b);
+      })(i);
+    }
+    paint();
+    box.appendChild(row);
+
+    var ta = el('textarea');
+    ta.rows = 3;
+    ta.placeholder = 'شنو نقدر نصلح؟ (اختياري)';
+    ta.style.cssText = 'width:100%;box-sizing:border-box;margin-top:10px;padding:10px 12px;border-radius:14px;' +
+      'border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.92rem;' +
+      'line-height:1.7;resize:none;text-align:right';
+    box.appendChild(ta);
+
+    var send = el('button', null, 'صيفط الرأي');
+    send.type = 'button';
+    send.style.cssText = 'margin-top:12px;min-height:48px;width:100%;border-radius:14px;border:0;' +
+      'background:var(--accent);color:#fff;font:inherit;font-weight:900;font-size:1rem;cursor:pointer';
+    box.appendChild(send);
+
+    var tg = el('button', null, 'صيفط فتلغرام');
+    tg.type = 'button';
+    tg.style.cssText = 'margin-top:8px;min-height:42px;width:100%;border-radius:14px;border:0;' +
+      'background:transparent;color:var(--accent);font:inherit;font-weight:800;font-size:.9rem;cursor:pointer';
+    box.appendChild(tg);
+
+    function open(url) {
+      if (window.RaidaVersion && window.RaidaVersion.openUrl) {
+        try { window.RaidaVersion.openUrl(url); return; } catch (e) { }
+      }
+      window.location.href = url;
+    }
+    function thanks() {
+      box.innerHTML = '';
+      var t = el('div', null, 'شكراً');
+      t.style.cssText = 'font-weight:900;font-size:1.3rem;margin:6px 0 6px';
+      box.appendChild(t);
+      var l = el('div', null, 'رَأْيُكَ وَصَلَ، وَسَنُصْلِحُ مَا نَقْدِرُ عَلَيْهِ.');
+      l.style.cssText = 'font-size:.85rem;color:var(--muted);line-height:1.8';
+      box.appendChild(l);
+      var ok = el('button', null, 'حسناً');
+      ok.type = 'button';
+      ok.style.cssText = 'margin-top:14px;min-height:44px;width:100%;border-radius:14px;border:2px solid rgba(128,128,128,.45);' +
+        'background:var(--card);color:var(--ink);font:inherit;font-weight:800;cursor:pointer';
+      ok.onclick = close;
+      box.appendChild(ok);
+      store('raida.rated', '1');
+    }
+    send.onclick = function () {
+      if (!chosen) { sub.textContent = 'اِخْتَرْ عَدَدَ النُّجُومِ أَوَّلًا'; sub.style.color = 'var(--accent)'; return; }
+      var lines = ['تقييم: ' + chosen + ' من 5'];
+      var txt = ta.value.trim();
+      if (txt) lines.push('الرأي: ' + txt);
+      if (window.RaidaVersion) { try { lines.push('(النسخة ' + window.RaidaVersion.versionName() + ')'); } catch (e) { } }
+      var url = 'mailto:rahsouf33@gmail.com?subject=' +
+        encodeURIComponent('رَائِدَة — تقييم ' + chosen + ' من 5') +
+        '&body=' + encodeURIComponent(lines.join('\n'));
+      open(url);
+      thanks();
+    };
+    tg.onclick = function () { open(TG_URL); thanks(); };
+
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    ov.onclick = function (e) { if (e.target === ov) close(); };
+    document.addEventListener('keydown', function esc(e) {
+      if (e.key === 'Escape') { document.removeEventListener('keydown', esc); close(); }
+    });
+  }
+
   function runUpdateCheck() {
     var R = window.RaidaVersion;
     if (!R || DRAWER.busy) return;
@@ -506,9 +612,18 @@
     body.appendChild(dwRow({ icon: 'telegram', label: 'قناة تلغرام', href: TG_URL, blank: true }));
     body.appendChild(dwRow({ icon: 'mail', label: 'تواصل معنا', href: MAIL_TO }));
     body.appendChild(dwRow({ icon: 'share', label: 'شارك التطبيق', onclick: shareApp }));
+    body.appendChild(dwRow({
+      icon: 'star',
+      label: store('raida.rated') === '1' ? 'شكراً على رأيك' : 'قيّم التطبيق',
+      onclick: function () { closeDrawer(); ratingSheet(); }
+    }));
     body.appendChild(dwRow({ icon: 'web', label: 'نسخة الويب', onclick: function () {
       if (window.RaidaVersion && window.RaidaVersion.openUrl) { try { window.RaidaVersion.openUrl(SITE_URL); return; } catch (e) { } }
       window.open(SITE_URL, '_blank');
+    } }));
+    body.appendChild(dwRow({ icon: 'github', label: 'GitHub', onclick: function () {
+      if (window.RaidaVersion && window.RaidaVersion.openUrl) { try { window.RaidaVersion.openUrl(REPO_URL); return; } catch (e) { } }
+      window.open(REPO_URL, '_blank');
     } }));
 
     body.appendChild(dwSection('إعدادات'));
