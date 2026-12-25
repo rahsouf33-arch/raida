@@ -182,6 +182,10 @@
     var n = Math.max(A.length, B.length, res.length);
     var box = el('div', 'vop');
     box.style.gridTemplateColumns = '34px repeat(' + n + ', 46px)';
+    if (b.op === '-') {
+      box.appendChild(el('div', 'cnote',
+        'أَشْطُبُ الرَّقْمَ، وَأَكْتُبُ الْبَاقِيَ بِالْأَحْمَرِ فَوْقَهُ، ثُمَّ أُتِمُّ الطَّرْحَ.'));
+    }
     function cell(cls, txt) { return el('span', cls || 'c-d', txt == null ? '' : txt); }
     var carryCells = [], borrowCells = [], digits = [], taps = [];
     var isSub = op === '−';

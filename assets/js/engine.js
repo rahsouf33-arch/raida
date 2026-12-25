@@ -36,6 +36,7 @@
     speaker: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9.2v5.6h3.6L13 19V5L7.6 9.2H4Z" fill="currentColor"/><path d="M16.2 8.4a5.2 5.2 0 0 1 0 7.2" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M18.9 5.8a8.8 8.8 0 0 1 0 12.4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
     menu: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></g></svg>',
     close: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></g></svg>',
+    web: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.4 12h17.2" stroke="currentColor" stroke-width="1.9"/><path d="M12 3.4c2.3 2.4 3.5 5.3 3.5 8.6S14.3 18.2 12 20.6c-2.3-2.4-3.5-5.3-3.5-8.6S9.7 5.8 12 3.4Z" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
     share: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 16V4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8 7.5 12 3.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 13v6.2a1.3 1.3 0 0 0 1.3 1.3h10.4a1.3 1.3 0 0 0 1.3-1.3V13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     info: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 10.8v5.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.15" fill="currentColor"/></svg>',
     user: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="8.4" r="3.7" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4.8 20c.6-3.6 3.6-5.7 7.2-5.7s6.6 2.1 7.2 5.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
@@ -341,6 +342,10 @@
 
   function shareApp() {
     var url = SITE_URL;
+    var msg = '\u062a\u0645\u0627\u0631\u064a\u0646 \u0648\u0646\u0645\u0627\u0630\u062c \u0631\u0648\u0627\u0626\u0632 \u0644\u0644\u0645\u0633\u062a\u0648\u0649 \u0627\u0644\u062b\u0627\u0646\u064a \u0627\u0628\u062a\u062f\u0627\u0626\u064a';
+    if (window.RaidaShare && window.RaidaShare.share) {
+      try { window.RaidaShare.share('\u0627\u0644\u0645\u062f\u0631\u0633\u0629 \u0627\u0644\u0631\u0627\u0626\u062f\u0629\n' + msg + '\n' + url); return; } catch (e) { }
+    }
     if (navigator.share) {
       try {
         navigator.share({ title: 'المدرسة الرائدة', text: 'تمارين ونماذج روائز للمستوى الثاني ابتدائي', url: url }).catch(function () { });
@@ -501,6 +506,10 @@
     body.appendChild(dwRow({ icon: 'telegram', label: 'قناة تلغرام', href: TG_URL, blank: true }));
     body.appendChild(dwRow({ icon: 'mail', label: 'تواصل معنا', href: MAIL_TO }));
     body.appendChild(dwRow({ icon: 'share', label: 'شارك التطبيق', onclick: shareApp }));
+    body.appendChild(dwRow({ icon: 'web', label: 'نسخة الويب', onclick: function () {
+      if (window.RaidaVersion && window.RaidaVersion.openUrl) { try { window.RaidaVersion.openUrl(SITE_URL); return; } catch (e) { } }
+      window.open(SITE_URL, '_blank');
+    } }));
 
     body.appendChild(dwSection('إعدادات'));
     var sw = el('span');
@@ -713,7 +722,7 @@
   /* ---------- home ---------- */
   var STAGES = [
     { n: 1, name: 'المرحلة الأولى', sub: 'نماذج جاهزة · خمس مواد', live: true },
-    { n: 2, name: 'المرحلة الثانية', sub: 'اللغة العربية · نموذج تدريبي', live: true },
+    { n: 2, name: 'المرحلة الثانية', sub: 'اللغة العربية · الرياضيات', live: true },
     { n: 3, name: 'المرحلة الثالثة', sub: 'قريبا', live: false },
     { n: 4, name: 'المرحلة الرابعة', sub: 'قريبا', live: false }
   ];
@@ -971,6 +980,9 @@
     var list = s ? stageModels(s, n) : [];
     if (!s || !list[mi]) { location.hash = s ? sPath(n, sid) : '#/stage/' + n; return; }
     var m = list[mi];
+    /* ورقة جاهزة (نسخة الورقة أو نموذج ملوّن): صفحة مستقلة داخل التطبيق،
+       بنقطها وزر طبعها، تماما كما بُنيت.  */
+    if (m.paper) { location.href = m.paper; return; }
     S.view = 'model';
     S.subject = s;
     app.classList.toggle('fr', s.lang === 'fr');
