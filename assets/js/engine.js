@@ -409,57 +409,6 @@
 
   /* ---------- rate the app ---------- */
 
-  /* ---------- evaluation envoyee au bot Telegram, sans quitter l'app ----------
-     window.RAIDA_TG vient de tg.js, present seulement dans l'APK. Sans lui
-     (le site), on retombe sur le mailto d'origine. Hors ligne, l'avis est
-     garde dans localStorage et reparti au prochain demarrage.            */
-  function tgConfig() {
-    var c = window.RAIDA_TG;
-    if (!c || !c.token || !c.chat) return null;
-    return c;
-  }
-
-  function tgPost(text) {
-    var c = tgConfig();
-    if (!c) return Promise.reject(new Error('noconf'));
-    return fetch('https://api.telegram.org/bot' + c.token + '/sendMessage', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: c.chat, text: text, disable_web_page_preview: true })
-    }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || !j.ok) throw new Error('tg');
-      return true;
-    });
-  }
-
-  function tgQueue(text) {
-    var q = [];
-    try { q = JSON.parse(store('raida.ratingq') || '[]') || []; } catch (e) { q = []; }
-    q.push(text);
-    store('raida.ratingq', JSON.stringify(q));
-  }
-
-  function tgFlush() {
-    if (!tgConfig()) return;
-    var q = [];
-    try { q = JSON.parse(store('raida.ratingq') || '[]') || []; } catch (e) { return; }
-    if (!q.length) return;
-    (function next(i) {
-      if (i >= q.length) { store('raida.ratingq', '[]'); return; }
-      tgPost(q[i]).then(function () { next(i + 1); }, function () {
-        store('raida.ratingq', JSON.stringify(q.slice(i)));
-      });
-    })(0);
-  }
-
-  function ratingSend(text) {
-    if (!tgConfig()) return false;
-    tgPost(text).then(function () { }, function () { tgQueue(text); });
-    return true;
-  }
-
-  setTimeout(tgFlush, 1500);
-
   function ratingSheet() {
     var ov = el('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:110;display:grid;place-items:center;padding:18px';
@@ -515,7 +464,7 @@
     tg.type = 'button';
     tg.style.cssText = 'margin-top:8px;min-height:42px;width:100%;border-radius:14px;border:0;' +
       'background:transparent;color:var(--accent);font:inherit;font-weight:800;font-size:.9rem;cursor:pointer';
-    if (!tgConfig()) box.appendChild(tg);
+    box.appendChild(tg);
 
     function open(url) {
       if (window.RaidaVersion && window.RaidaVersion.openUrl) {
@@ -546,11 +495,9 @@
       if (txt) lines.push('الرأي: ' + txt);
       if (window.RaidaVersion) { try { lines.push('(النسخة ' + window.RaidaVersion.versionName() + ')'); } catch (e) { } }
       var body = lines.join('\n');
-      if (ratingSend(body)) { thanks(); return; }
-      var url = 'mailto:rahsouf33@gmail.com?subject=' +
-        encodeURIComponent('رَائِدَة — تقييم ' + chosen + ' من 5') +
-        '&body=' + encodeURIComponent(body);
-      open(url);
+      /* pas de secret dans l'app : le bouton ouvre Telegram avec le message
+         deja ecrit, l'utilisateur n'a plus qu'a appuyer sur envoyer */
+      open('https://t.me/Riadamaroc_bot?text=' + encodeURIComponent(body));
       thanks();
     };
     tg.onclick = function () { open(TG_URL); thanks(); };
