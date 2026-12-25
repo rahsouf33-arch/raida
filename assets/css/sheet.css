@@ -18,7 +18,12 @@
 .sh .qt{font-size:20px;font-weight:700;margin:0 0 7px;line-height:1.75}
 .sh .eq{font-size:24px;font-weight:700;direction:ltr;unicode-bidi:isolate;display:block;
  text-align:center;line-height:1.7;padding:3px 0}
-.sh .eq span{white-space:nowrap}
+.sh .eq span{white-space:normal}   /* a long run may break instead of leaving the card */
+/* a lone span is a sentence (word problem): it wraps instead of running off the card */
+.sh .eq > span:only-child{white-space:normal;overflow-wrap:anywhere}
+/* every row of the column operation starts in the first column, even when it is short */
+.sh .vop .ln > :first-child{grid-column-start:1}
+
 .sh input.blank{display:inline-block;vertical-align:baseline;width:60px;min-width:60px;height:auto;
  font:inherit;font-size:21px;font-weight:700;line-height:1.15;text-align:center;border:0;
  border-bottom:2.5px solid var(--accent);background:transparent;border-radius:0;padding:0 2px 1px;color:var(--accent2)}
@@ -64,7 +69,7 @@
 .sh .fr-ans .bar-line{width:74px;height:3.2px;background:var(--accent2);border-radius:2px;margin:2px 0}
 .sh .fig-pic{text-align:center;margin:6px 0 10px}
 .sh .fig-pic svg{max-width:100%;height:auto}
-.sh .vop{display:grid;gap:6px;direction:ltr;font-family:Arial,sans-serif;font-weight:800;font-size:1.55rem;
+.sh .vop{--red:var(--no,#c0392b);display:grid;gap:6px;direction:ltr;font-family:Arial,sans-serif;font-weight:800;font-size:1.55rem;
  justify-content:center;align-items:center;margin:6px auto 4px}
 .sh .vop .ln{display:contents}
 .sh .vop .c-sign{display:block;width:34px;text-align:center;line-height:1}
@@ -121,3 +126,77 @@
   text-align:center;font-size:19px;font-weight:700;color:inherit}
 .sh .vop input.carry-circle{background:#fffdf6}
 .sh .vop input.borrow-box{background:#fffdf6}
+
+/* the carry and borrow boxes must sit inside their own column, after every
+   earlier width rule on the same elements */
+.sh .vop input.carry-circle{justify-self:center}
+.sh .vop input.borrow-box{width:42px;min-width:42px;justify-self:center}
+/* a strip segment shrinks with its flex share; the answer box inside it must too */
+.sh .strip-seg input.blank{width:100%!important;min-width:0!important;max-width:100%}
+
+/* the borrow method: the struck digit, the retained value above it in red,
+   and the borrow box, all visible at phone size */
+.sh .vop input.borrow-box{border-width:2.5px}
+.sh .vop .cnote{grid-column:1/-1;direction:rtl;font-family:inherit;font-weight:700;font-size:14px;
+  color:var(--mut);text-align:center;margin:0 0 2px}
+
+/* ---- the model kinds, brought into the lessons ---- */
+.sh .mgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0 4px}
+.sh .mnum{font:inherit;font-size:20px;font-weight:800;padding:12px 0;border:2px solid var(--line);
+  border-radius:11px;background:#fff;color:var(--ink);cursor:pointer;direction:ltr}
+.sh .mnum.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sh .mnum.want{outline:3px solid var(--ok);outline-offset:1px}
+.sh .mnum.extra{outline:3px solid var(--no);outline-offset:1px}
+
+/* ---- complete the sequence ---- */
+.sh .seqrow{direction:ltr;display:block;white-space:nowrap;text-align:center;margin:8px 0;
+  line-height:1.5}
+.sh .seqrow .sq{font-size:19px;font-weight:800;color:var(--ink);direction:ltr;unicode-bidi:isolate;
+  padding:0 3px}
+.sh .seqrow .sep{color:#c3b49a;font-weight:800;font-size:15px;padding:0 1px}
+.sh .seqrow input.blank{width:40px;min-width:40px;height:30px!important;min-height:0!important;
+  font-size:18px;vertical-align:middle;margin:0 3px;padding:0 2px}
+
+/* ---- the table of 4 ---- */
+.sh .t4grid{display:grid;gap:3px;margin:10px 0 4px;direction:ltr}
+.sh .t4grid .th{display:flex;align-items:center;justify-content:center;background:var(--accent);
+  color:#fff;font-weight:800;font-size:14.5px;border-radius:6px;padding:5px 0}
+.sh .t4grid .th.lead{background:#c2410c}
+.sh .t4grid .cell{display:flex;align-items:center;justify-content:center;border:1px solid #d9c9ad;
+  border-radius:6px;background:#fff8ee;font-weight:800;font-size:15px;color:#8a3f06;padding:7px 0}
+.sh .t4grid input{width:100%!important;min-width:0!important;height:34px;border:1px solid #d9c9ad;
+  border-radius:6px;background:#fffdf6;text-align:center;font-size:15px;font-weight:700;color:inherit;padding:0}
+.sh .t4grid input.ok{background:#eaf6ee;border-color:var(--ok);color:var(--ok)}
+.sh .t4grid input.no{background:#fbeee6;border-color:var(--no);color:var(--no)}
+
+/* ---- shade the grid for a product ---- */
+.sh .sqg{display:grid;gap:3px;margin:8px auto 10px;direction:ltr;max-width:288px}
+.sh .sqc{aspect-ratio:1/1;border:1.5px solid #d9c9ad;border-radius:5px;background:#fffdf6;
+  padding:0;cursor:pointer;min-width:0}
+.sh .sqc.on{background:var(--accent);border-color:var(--accent)}
+.sh .sqc.want{outline:2.5px solid var(--ok);outline-offset:-1px}
+.sh .sqc.extra{outline:2.5px solid var(--no);outline-offset:-1px}
+.sh .sqask{direction:ltr;display:flex;align-items:center;justify-content:center;gap:8px;
+  font-size:21px;font-weight:800;color:var(--ink)}
+
+/* ---- match the fraction, then colour ---- */
+.sh .m2f{display:flex;justify-content:center;margin:2px 0 10px;font-size:26px;font-weight:800}
+.sh .m2opts{display:flex;gap:6px;justify-content:center;flex-wrap:nowrap}
+.sh .m2opt{background:#fff;border:2px solid var(--line);border-radius:12px;padding:5px 4px 3px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:inherit}
+.sh .m2opt .pie{width:74px;height:74px}
+.sh .m2opt.sel{border-color:var(--accent);background:#fff8ee}
+.sh .m2opt.ok{border-color:var(--ok);background:#eaf6ee}
+.sh .m2opt.no{border-color:var(--no);background:#fbeee6}
+.sh .m2lab{font-size:16px;font-weight:800;color:var(--accent2);order:-1;margin-bottom:1px}
+.sh .m2col{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:12px}
+.sh .m2col .pie{width:120px;height:120px}
+.sh .m2lab2{font-size:15.5px;font-weight:700;color:var(--mut)}
+.sh .pie .tap{cursor:pointer}
+.sh .pie path.extra{stroke:#c0392b;stroke-width:3.4}
+
+/* ---- right angles along the path ---- */
+.sh .rpath{display:block;width:100%;max-width:322px;height:auto;margin:2px auto 0}
+.sh .rpath .rtap{cursor:pointer}
+.sh .lpts{display:block;width:100%;max-width:322px;height:auto;margin:2px auto 0}
+.sh .lpts .lpt{cursor:pointer}
