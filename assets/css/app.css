@@ -1138,3 +1138,17 @@ body.a4-mode .top{display:none !important}
 .home-contact .hc-nature{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);
   color:var(--muted);font-size:.82rem;line-height:1.6}
 .home-contact .hc-src{word-break:break-all}
+
+/* classement en tableau (type table) */
+.tbl-wrap{margin:2px 0}
+.tbl-bank{min-height:0}
+.tbl-bank .chip{font-size:.95rem}
+.tbl-done{font-weight:800;color:#1c7a3c}
+.tbl-grid{display:flex;gap:8px;align-items:stretch;margin-top:4px}
+.tbl-col{flex:1 1 0;min-width:0;border:2px solid var(--line);border-radius:16px;background:var(--card);padding:8px 6px 10px}
+.tbl-head{display:block;width:100%;border:0;border-radius:12px;padding:8px 6px;margin-bottom:8px;
+  background:var(--accent-soft);color:var(--accent);font-size:.86rem;font-weight:800;line-height:1.25;cursor:pointer}
+.tbl-body{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;justify-content:center;align-content:flex-start}
+.tbl-body .chip{width:100%;min-height:38px;padding:6px 8px;font-size:.86rem;border-radius:12px}
+.tbl-body .chip.ok{border-color:#1c7a3c;background:#e8f6ec;color:#145c2c}
+.tbl-body .chip.no{border-color:#b3261e;background:#fdeceb;color:#8c1d18}
