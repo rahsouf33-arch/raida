@@ -265,7 +265,7 @@
       if (st) st.textContent = 'كاينة نسخة جديدة ' + (d.versionName || '');
       if (dot) dot.style.display = 'block';
       updateAsk('كاينة نسخة جديدة ' + (d.versionName || '') + '. تحميلها دابا؟', [
-        { label: 'حدّث دابا', primary: true, onclick: function () { installApk(d.apk); } },
+        { label: 'تحميل النسخة الجديدة', primary: true, onclick: function () { try { R.openUrl(d.apk); } catch (e) { } } },
         { label: 'من بعد' }
       ]);
       return;
@@ -277,65 +277,6 @@
     updateAsk('عندك آخر نسخة (' + vn + ').');
   };
 
-
-  /* ---------- telechargement et installation depuis l'app ----------
-     RaidaInstall est expose par la coquille native : elle telecharge l'APK
-     et ouvre l'installeur d'Android. Sur le site il n'existe pas, on
-     retombe sur le navigateur.                                        */
-  var PENDING_APK = null;
-
-  function downloadAsk() {
-    var old = document.getElementById('update-ask');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    var box = el('div', 'bar');
-    box.id = 'update-ask';
-    box.style.cssText = 'flex-direction:column;align-items:stretch;gap:8px';
-    var p = el('div', null, 'كنحمّل... 0%');
-    p.id = 'update-ask-prog';
-    p.style.cssText = 'font-weight:800;font-size:.95rem;text-align:center;padding:0 4px';
-    box.appendChild(p);
-    document.body.appendChild(box);
-    return box;
-  }
-
-  window.__raidaDl = function (pct) {
-    var p = document.getElementById('update-ask-prog');
-    if (!p) return;
-    if (pct < 0) { p.textContent = 'ما قدرناش نحمّلو. عاود جرّب من بعد.'; return; }
-    if (pct >= 100) { p.textContent = 'تحمّل. دابا غادي يبان سكرين التثبيت.'; return; }
-    p.textContent = 'كنحمّل... ' + pct + '%';
-  };
-
-  function installApk(apkUrl) {
-    var I = window.RaidaInstall;
-    if (!I || !apkUrl) {
-      try { window.RaidaVersion.openUrl(apkUrl); } catch (e) { }
-      return;
-    }
-    var ok = false;
-    try { ok = !!I.canInstall(); } catch (e) { ok = false; }
-    if (!ok) {
-      PENDING_APK = apkUrl;
-      updateAsk('باش رائدة تثبّت التحديث بيدّها، خاصك تسمح ليها «تثبيت تطبيقات غير معروفة».', [
-        { label: 'سمح دابا', primary: true, onclick: function () { try { I.openSettings(); } catch (e) { } } },
-        { label: 'من بعد', onclick: function () { PENDING_APK = null; } }
-      ]);
-      return;
-    }
-    downloadAsk();
-    try { I.installApk(apkUrl); } catch (e) {
-      var b = document.getElementById('update-ask');
-      if (b && b.parentNode) b.parentNode.removeChild(b);
-      try { window.RaidaVersion.openUrl(apkUrl); } catch (e2) { }
-    }
-  }
-
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden || !PENDING_APK) return;
-    var u = PENDING_APK;
-    PENDING_APK = null;
-    setTimeout(function () { installApk(u); }, 400);
-  });
 
   /* ---------- menu lateral (drawer) ----------
      Une seule feuille, en CSS inline, pour le site et l'application.      */
