@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   var R = window.RAIDA_TYPES;
+  function FR() { return window.RAIDA_LANG === 'fr'; }
   function el(tag, cls, txt) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -86,7 +87,7 @@
           });
         },
         fix: function () {
-          return 'الترتيب: ' + items.map(function (t, i) { return (i + 1) + '. ' + (t || 'صورة'); }).join(' ');
+          return (FR() ? 'Ordre : ' : 'الترتيب: ') + items.map(function (t, i) { return (i + 1) + '. ' + (t || (FR() ? 'image' : 'صورة')); }).join(' ');
         }
       };
     }
@@ -154,7 +155,7 @@
       },
       fix: function () {
         var alts = (b.alts && b.alts.length) ? b.alts : [items];
-        return 'الجملة: ' + (alts[0].join(' '));
+        return (FR() ? 'La phrase : ' : 'الجملة: ') + (alts[0].join(' '));
       }
     };
   };
@@ -195,11 +196,16 @@
           ar.innerHTML = it.svg;
           row.appendChild(ar);
         }
-        var sen = el('div', 'sen');
-        sen.dir = b.dir || 'rtl';
+        var sen = el('div', 'sen oneline');
+        sen.dir = b.dir || 'ltr';
         sen.appendChild(el('span', null, it.before || ''));
-        var slot = el('button', 'slot' + (st.vals[i] ? ' f' : ''), st.vals[i] || '.........');
+        var slot = el('button', 'slot' + (st.vals[i] ? ' f' : ''), st.vals[i] || '');
         slot.type = 'button';
+        /* francais : la case fait la largeur de la reponse (2-3 lettres), pas plus */
+        if (FR()) {
+          var _ans = String(it.answer == null ? '' : it.answer);
+          slot.style.minWidth = (Math.max(2.2, Math.min(6.5, 0.62 * _ans.length + 1.6))) + 'em';
+        }
         slot.onclick = function () {
           if (st.locked) return;
           if (st.pickWord) { st.vals[i] = st.pickWord; st.pickWord = null; bankBtns.forEach(function (x) { x.classList.remove('sel'); }); }
@@ -310,12 +316,12 @@
   }
   R.dictation = function (b, st, onChange) {
     var wrap = el('div');
-    var say = el('button', 'q-say', '🔊 أستمع');
+    var say = el('button', 'q-say', FR() ? '🔊 Écouter' : '🔊 أستمع');
     say.type = 'button';
     say.onclick = function () { window.RAIDA_SPEAK(b.text, b.lang || 'ar'); };
     wrap.appendChild(say);
     var areas = [], inputs = [];
-    var reveal = el('button', 'ghost parent-toggle', '👨‍👩‍👦 للوالد: اقرأ الكلمات');
+    var reveal = el('button', 'ghost parent-toggle', FR() ? '👨‍👩‍👦 Pour le parent : lis les mots' : '👨‍👩‍👦 للوالد: اقرأ الكلمات');
     reveal.type = 'button';
     var plist = el('div', 'parent-list muted');
     plist.style.display = 'none';
@@ -359,12 +365,12 @@
             if (!ok) inp.value = b.words[i];
           });
         },
-        fix: function () { return 'الإملاء: ' + b.words.join(' · '); }
+        fix: function () { return (FR() ? 'Dictée : ' : 'الإملاء: ') + b.words.join(' · '); }
       };
     }
     var ta = el('textarea', 'free-text');
     ta.dir = b.dir || 'rtl';
-    ta.placeholder = b.placeholder || 'أكتب هنا…';
+    ta.placeholder = b.placeholder || (FR() ? 'Écris ici…' : 'أكتب هنا…');
     ta.value = st.text || '';
     ta.oninput = function () { st.text = ta.value; onChange(); };
     wrap.appendChild(ta);
@@ -410,7 +416,7 @@
     p.textContent = b.body || '';
     box.appendChild(p);
     if (b.say) {
-      var btn = el('button', 'q-say', '🔊 اقرأ لي النص');
+      var btn = el('button', 'q-say', FR() ? '🔊 Lis-moi le texte' : '🔊 اقرأ لي النص');
       btn.type = 'button';
       btn.style.marginTop = '10px';
       btn.onclick = function () { window.RAIDA_SPEAK(b.say, b.lang || 'ar'); };
@@ -424,7 +430,7 @@
     p.dir = b.dir || 'rtl';
     p.textContent = b.prompt || '';
     box.appendChild(p);
-    var btn = el('button', 'q-say', '🔊 استمع');
+    var btn = el('button', 'q-say', FR() ? '🔊 Écoute' : '🔊 استمع');
     btn.type = 'button';
     btn.style.marginTop = '10px';
     btn.onclick = function () { window.RAIDA_SPEAK(b.text, b.lang || 'ar'); };
@@ -503,7 +509,7 @@
         });
       },
       fix: function () {
-        return st.value === b.answer ? '' : 'الصورة الصحيحة: ' + (labels[b.answer] || '');
+        return st.value === b.answer ? '' : (FR() ? 'La bonne image : ' : 'الصورة الصحيحة: ') + (labels[b.answer] || '');
       }
     };
   };
@@ -1160,6 +1166,148 @@
         return 'التصنيف: ' + items.map(function (w, i) {
           return w + ' ← ' + (cols[b.answer[i]] || '');
         }).join(' · ');
+      }
+    };
+  };
+
+  /* ---------- les mots sur une image numérotée (Période 2) ----------
+     Une scène avec des pastilles numérotées ; pour chaque numéro l'élève
+     choisit le mot juste dans une liste. */
+  R.arrows = function (b, st, onChange) {
+    var wrap = el('div', 'arw');
+    if (b.svg) {
+      var art = el('div', 'arw-art');
+      art.innerHTML = b.svg;
+      wrap.appendChild(art);
+    }
+    st.pick = st.pick || {};
+    var rows = [];
+    (b.items || []).forEach(function (it, i) {
+      var row = el('div', 'arw-row');
+      row.appendChild(el('span', 'arw-n', String(it.n)));
+      var box = el('div', 'arw-opts');
+      var btns = [];
+      R.shuffle(it.options || []).forEach(function (o) {
+        var c = el('button', 'opt-chip', o);
+        c.type = 'button';
+        c.dir = 'ltr';
+        c.onclick = function () {
+          if (st.locked) return;
+          st.pick[i] = (st.pick[i] === o) ? null : o;
+          paint();
+          onChange();
+        };
+        btns.push({ c: c, o: o });
+        box.appendChild(c);
+      });
+      rows.push({ btns: btns, i: i });
+      row.appendChild(box);
+      wrap.appendChild(row);
+    });
+    function paint() {
+      rows.forEach(function (r) {
+        r.btns.forEach(function (x) { x.c.classList.toggle('sel', st.pick[r.i] === x.o); });
+      });
+    }
+    paint();
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0;
+        (b.items || []).forEach(function (it, i) { if (st.pick[i] === it.answer) good++; });
+        return (b.items && b.items.length) ? good / b.items.length : 0;
+      },
+      answered: function () { return Object.keys(st.pick).length > 0; },
+      mark: function () {
+        rows.forEach(function (r) {
+          r.btns.forEach(function (x) {
+            x.c.disabled = true;
+            if (x.o === b.items[r.i].answer) x.c.classList.add('ok');
+            else if (st.pick[r.i] === x.o) x.c.classList.add('no');
+          });
+        });
+      },
+      fix: function () {
+        var bad = (b.items || []).filter(function (it, i) { return st.pick[i] !== it.answer; }).length;
+        if (!bad) return '';
+        return (FR() ? 'Réponses : ' : 'الأجوبة: ') + b.items.map(function (it) { return it.n + ' — ' + it.answer; }).join(' · ');
+      }
+    };
+  };
+
+  /* ---------- le coloriage : choisir une couleur, toucher l'objet ---------- */
+  var CLG = {
+    'rouge': '#c0392b', 'jaune': '#f2c14e', 'vert': '#4f9d4f', 'bleu': '#3f7fd0',
+    'gris': '#9aa7b1', 'noir': '#333333', 'violet': '#7a4bd0', 'beige': '#e8d8b8',
+    'blanc': '#ffffff'
+  };
+  R.colorie = function (b, st, onChange) {
+    var wrap = el('div', 'clg');
+    if (b.say) {
+      var line = el('div', 'clg-say', b.say);
+      line.dir = 'ltr';
+      wrap.appendChild(line);
+    }
+    var art = el('div', 'clg-art');
+    art.innerHTML = b.svg || '';
+    wrap.appendChild(art);
+    var pal = el('div', 'clg-pal');
+    var cur = null, swatches = [];
+    R.shuffle(b.colors || []).forEach(function (c) {
+      var sw = el('button', 'clg-sw');
+      sw.type = 'button';
+      var dot = el('span', 'clg-dot');
+      dot.style.background = CLG[c] || '#ddd';
+      sw.appendChild(dot);
+      var nm = el('span', 'clg-name', c);
+      nm.dir = 'ltr';
+      sw.appendChild(nm);
+      sw.onclick = function () {
+        if (st.locked) return;
+        cur = c;
+        swatches.forEach(function (x) { x.sw.classList.toggle('sel', x.c === c); });
+      };
+      swatches.push({ sw: sw, c: c });
+      pal.appendChild(sw);
+    });
+    wrap.appendChild(pal);
+    st.col = st.col || {};
+    var groups = [].slice.call(art.querySelectorAll('.cl-region'));
+    groups.forEach(function (g) {
+      g.addEventListener('click', function () {
+        if (st.locked || !cur) return;
+        var key = g.getAttribute('data-region');
+        st.col[key] = cur;
+        [].slice.call(g.querySelectorAll('.cf')).forEach(function (n) {
+          n.setAttribute('fill', CLG[cur] || cur);
+        });
+        g.classList.add('on');
+        onChange();
+      });
+    });
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0, tot = 0;
+        (b.regions || []).forEach(function (r) {
+          tot++;
+          if (st.col[r.key] === r.answer) good++;
+        });
+        return tot ? good / tot : 0;
+      },
+      answered: function () { return Object.keys(st.col).length > 0; },
+      mark: function (good) {
+        groups.forEach(function (g) {
+          var key = g.getAttribute('data-region');
+          var want = (b.regions || []).filter(function (r) { return r.key === key; })[0];
+          if (!want) return;
+          g.classList.add(st.col[key] === want.answer ? 'ok' : 'no');
+        });
+      },
+      fix: function () {
+        var bad = (b.regions || []).filter(function (r) { return st.col[r.key] !== r.answer; }).length;
+        if (!bad) return '';
+        return (FR() ? 'Couleurs : ' : 'الأَلْوان: ') + (b.regions || []).map(function (r) { return r.label + ' — ' + r.answer; }).join(' · ');
       }
     };
   };

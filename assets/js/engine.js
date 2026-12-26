@@ -214,14 +214,15 @@
      n'existe pas : pas de bouton de mise a jour, et l'icone de
      telechargement de l'APK reste visible.                              */
   var UPDATE_URL = 'https://rahsouf33-arch.github.io/raida/version.json';
+  var UPDATE = { checked: false, latest: null, pending: false };
   function updateBusy(on) {
     var b = document.getElementById('update-btn');
     if (!b) return;
     b.disabled = !!on;
     b.style.opacity = on ? '.55' : '';
   }
-  /* meme surface que le reste du moteur : la barre du bas, ses boutons */
-  function updateAsk(msg, actions) {
+  /* message court, en bas : jamais ouvert tout seul */
+  function updateAsk(msg) {
     var old = document.getElementById('update-ask');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var box = el('div', 'bar');
@@ -230,52 +231,93 @@
     var p = el('div', null, msg);
     p.style.cssText = 'font-weight:800;font-size:.95rem;text-align:center;padding:0 4px';
     box.appendChild(p);
-    var row = el('div');
-    row.style.cssText = 'display:flex;gap:10px';
-    var list = (actions && actions.length) ? actions : [{ label: 'حسناً', primary: true }];
-    list.forEach(function (a) {
-      var b = el('button', a.primary ? 'primary' : 'ghost', a.label);
-      b.type = 'button';
-      b.onclick = function () {
-        if (box.parentNode) box.parentNode.removeChild(box);
-        if (a.onclick) a.onclick();
-      };
-      row.appendChild(b);
-    });
-    box.appendChild(row);
     document.body.appendChild(box);
-    if (!actions || !actions.length) {
-      setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 8000);
-    }
+    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 5000);
   }
+  function openApk(url) {
+    var u = url || APK_URL;
+    if (window.RaidaVersion && window.RaidaVersion.openUrl) {
+      try { window.RaidaVersion.openUrl(u); return; } catch (e) { }
+    }
+    window.open(u, '_blank');
+  }
+  /* la fenetre de mise a jour : seulement quand on touche la ligne du menu */
+  function updateModal(d) {
+    var old = document.getElementById('update-modal');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ov = el('div');
+    ov.id = 'update-modal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:130;display:flex;' +
+      'align-items:center;justify-content:center;padding:22px';
+    var box = el('div');
+    box.style.cssText = 'background:var(--card);color:var(--ink);border-radius:20px;padding:18px 16px 14px;' +
+      'max-width:320px;width:100%;box-shadow:var(--shadow-lg);text-align:center';
+    var t = el('div', null, 'كاينة نسخة جديدة ' + (d.versionName || ''));
+    t.style.cssText = 'font-weight:900;font-size:1.05rem;margin-bottom:6px';
+    box.appendChild(t);
+    var sub = el('div', null, 'حمّل التحديث باش تخدم بأحدث نسخة.');
+    sub.style.cssText = 'font-size:.9rem;color:var(--muted);line-height:1.6;margin-bottom:14px';
+    box.appendChild(sub);
+    var go = el('button', 'primary', 'تحميل تحديث التطبيق');
+    go.type = 'button';
+    go.style.cssText = 'display:block;width:100%;padding:13px;border:0;border-radius:14px;' +
+      'background:var(--navy);color:#fff;font:inherit;font-weight:900;font-size:.98rem;cursor:pointer';
+    go.onclick = function () { close(); openApk(d.apk); };
+    box.appendChild(go);
+    var no = el('button', 'ghost', 'غلق');
+    no.type = 'button';
+    no.style.cssText = 'display:block;width:100%;margin-top:8px;padding:12px;border-radius:14px;' +
+      'border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;' +
+      'font-weight:800;font-size:.95rem;cursor:pointer';
+    no.onclick = close;
+    box.appendChild(no);
+    ov.appendChild(box);
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    ov.onclick = function (e) { if (e.target === ov) close(); };
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(ov);
+  }
+  function latestMsg() {
+    var vn = '';
+    try { vn = window.RaidaVersion.versionName(); } catch (e) { vn = ''; }
+    updateAsk('عندك آخر نسخة' + (vn ? ' (' + vn + ')' : '') + '.');
+  }
+  /* resultat du controle : on ne fait rien tant que la ligne n'a pas ete touchee */
   window.__raidaUpdate = function (d) {
     updateBusy(false);
     DRAWER.busy = false;
     var R = window.RaidaVersion;
     var st = document.getElementById('dw-update-status');
     var dot = document.getElementById('dw-update-dot');
+    var pend = UPDATE.pending;
+    UPDATE.pending = false;
     if (!R || !d || d.versionCode == null) {
+      UPDATE.checked = true;
+      UPDATE.latest = null;
       if (st) st.textContent = 'ما قدرناش نتحققو';
       if (dot) dot.style.display = 'none';
-      updateAsk('ما قدرتش نتأكد من التحديث. تحقّق من الأنترنت.');
+      if (pend) updateAsk('ما قدرتش نتأكد من التحديث. تحقّق من الأنترنت.');
       return;
     }
     var cur = 0;
     try { cur = parseInt(R.versionCode(), 10) || 0; } catch (e) { cur = 0; }
     if ((parseInt(d.versionCode, 10) || 0) > cur) {
+      UPDATE.checked = true;
+      UPDATE.latest = d;
       if (st) st.textContent = 'كاينة نسخة جديدة ' + (d.versionName || '');
       if (dot) dot.style.display = 'block';
-      updateAsk('كاينة نسخة جديدة ' + (d.versionName || '') + '. تحميلها دابا؟', [
-        { label: 'تحميل', primary: true, onclick: function () { try { R.openUrl(d.apk); } catch (e) { } } },
-        { label: 'من بعد' }
-      ]);
+      if (pend) updateModal(d);
       return;
     }
-    var vn = '';
-    try { vn = R.versionName(); } catch (e) { vn = ''; }
+    UPDATE.checked = true;
+    UPDATE.latest = null;
     if (st) st.textContent = 'عندك آخر نسخة';
     if (dot) dot.style.display = 'none';
-    updateAsk('عندك آخر نسخة (' + vn + ').');
+    if (pend) latestMsg();
   };
 
   /* ---------- menu lateral (drawer) ----------
@@ -283,6 +325,8 @@
   var SITE_URL = 'https://rahsouf33-arch.github.io/raida/';
   var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida.apk';
   var TG_URL = 'https://t.me/raidamaroc';
+  var FB_PAGE_URL = 'https://www.facebook.com/share/1AYC5WKdX4/';
+  var FB_GROUP_URL = 'https://www.facebook.com/share/g/1KNFk99Que/';
   var MAIL_TO = 'mailto:rahsouf33@gmail.com';
   var REPO_URL = 'https://github.com/rahsouf33-arch/raida';
   var DRAWER = { panel: null, overlay: null, open: false, pushed: false, busy: false };
@@ -513,7 +557,12 @@
   function runUpdateCheck() {
     var R = window.RaidaVersion;
     if (!R || DRAWER.busy) return;
+    closeDrawer();
+    /* un resultat deja connu : on repond tout de suite, sans attendre le reseau */
+    if (UPDATE.checked && UPDATE.latest) { updateModal(UPDATE.latest); return; }
+    if (UPDATE.checked && !UPDATE.latest) latestMsg();
     DRAWER.busy = true;
+    UPDATE.pending = true;
     var st = document.getElementById('dw-update-status');
     if (st) st.textContent = 'كنتحقق...';
     setTimeout(function () { if (DRAWER.busy) { DRAWER.busy = false; window.__raidaUpdate(null); } }, 20000);
@@ -611,6 +660,8 @@
 
     body.appendChild(dwSection('تواصل'));
     body.appendChild(dwRow({ icon: 'telegram', label: 'قناة تلغرام', href: TG_URL, blank: true }));
+    body.appendChild(dwRow({ icon: 'facebook', label: 'صفحة فيسبوك', href: FB_PAGE_URL, blank: true }));
+    body.appendChild(dwRow({ icon: 'facebookGroup', label: 'غروب فيسبوك', href: FB_GROUP_URL, blank: true }));
     body.appendChild(dwRow({ icon: 'mail', label: 'تواصل معنا', href: MAIL_TO }));
     body.appendChild(dwRow({ icon: 'share', label: 'شارك التطبيق', onclick: shareApp }));
     body.appendChild(dwRow({
@@ -954,22 +1005,6 @@
     goSite.href = 'https://rahsouf33-arch.github.io/raida/';
     appBox.appendChild(goSite);
     app.appendChild(appBox);
-    /* bloc «تابعنا» : صفحة فيسبوك وغروب فيسبوك */
-    var FOLLOW_PAGE = 'https://www.facebook.com/share/1AYC5WKdX4/';
-    var FOLLOW_GROUP = 'https://www.facebook.com/share/g/1KNFk99Que/';
-    var follow = el('div', 'home-contact');
-    follow.appendChild(el('div', 'hc-title', 'تابعنا'));
-    var followRow = el('div', 'home-follow');
-    var fbPage = el('a', 'hc-link');
-    fbPage.href = FOLLOW_PAGE;
-    fbPage.innerHTML = ICONS.facebook + '<span>صفحة فيسبوك</span>';
-    followRow.appendChild(fbPage);
-    var fbGroup = el('a', 'hc-link');
-    fbGroup.href = FOLLOW_GROUP;
-    fbGroup.innerHTML = ICONS.facebookGroup + '<span>غروب فيسبوك</span>';
-    followRow.appendChild(fbGroup);
-    follow.appendChild(followRow);
-    app.appendChild(follow);
 
     var foot = el('div', 'center muted');
     foot.style.margin = '18px 0 6px';
@@ -1151,6 +1186,8 @@
     document.documentElement.style.setProperty('--accent-soft', s.soft || s.accent + '22');
 
     /* head + progress */
+    var fr = s.lang === 'fr';
+    window.RAIDA_LANG = fr ? 'fr' : 'ar';
     var head = el('div', 'run-head');
     var top = el('div', 'rh-top');
     var tt = el('div');
@@ -1158,7 +1195,7 @@
     tt.appendChild(el('div', 'rh-title', m.title));
     tt.appendChild(el('div', 'rh-sub', m.subtitle || s.name));
     top.appendChild(tt);
-    var pbtn = el('button', 'rh-print', '🖨️ طبع A4');
+    var pbtn = el('button', 'rh-print', fr ? '🖨️ Imprimer A4' : '🖨️ طبع A4');
     pbtn.type = 'button';
     pbtn.onclick = function () { printModel(sid, mi); };
     top.appendChild(pbtn);
@@ -1167,7 +1204,7 @@
     var fill = el('i');
     prog.appendChild(fill);
     head.appendChild(prog);
-    var lab = el('div', 'progress-label', '0 من 0');
+    var lab = el('div', 'progress-label', fr ? '0 / 0 questions' : '0 من 0');
     head.appendChild(lab);
     app.appendChild(head);
 
@@ -1179,7 +1216,6 @@
     var body = el('div');
     app.appendChild(body);
     var steps = [];
-    var fr = s.lang === 'fr';
 
     /* consigne d'un bloc : son propre enonce s'il en a un, sinon le libelle du type */
     /* texte propre a l'item : son enonce, ou l'etiquette qu'il porte lui-meme */
@@ -1197,10 +1233,10 @@
     /* Elle explique quoi faire et comment repondre ; le haut-parleur lit   */
     /* exactement ce texte. Rien ne s'affiche si l'entete le dit deja.      */
     var INSTR = {
-      choice: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u062c\u0648\u0627\u0628 \u0627\u0644\u0635\u062d\u064a\u062d \u062b\u0645 \u0623\u0636\u063a\u0637 \u0639\u0644\u064a\u0647.',
-      link: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0639\u0646\u0635\u0631 \u0645\u0646 \u0627\u0644\u0639\u0645\u0648\u062f \u0627\u0644\u0623\u0648\u0644 \u062b\u0645 \u0639\u0644\u0649 \u0645\u0627 \u064a\u0646\u0627\u0633\u0628\u0647 \u0641\u064a \u0627\u0644\u0639\u0645\u0648\u062f \u0627\u0644\u062b\u0627\u0646\u064a.',
-      order: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a \u0648\u0627\u062d\u062f\u0629 \u0628\u0639\u062f \u0627\u0644\u0623\u062e\u0631\u0649 \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628 \u0627\u0644\u0645\u0637\u0644\u0648\u0628.',
-      cloze: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u0643\u0644\u0645\u0629 \u0645\u0646 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a \u062b\u0645 \u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0641\u0631\u0627\u063a.',
+      choice: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u062c\u0648\u0627\u0628 \u0627\u0644\u0635\u062d\u064a\u062d.',
+      link: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0635\u0648\u0631\u0629 \u062b\u0645 \u0639\u0644\u0649 \u0643\u0644\u0645\u062a\u0647\u0627.',
+      order: '\u0623\u0631\u062a\u0628 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a.',
+      cloze: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u0643\u0644\u0645\u0629 \u062b\u0645 \u0627\u0644\u0641\u0631\u0627\u063a.',
       match: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0639\u0646\u0635\u0631 \u062b\u0645 \u0639\u0644\u0649 \u062e\u0627\u0646\u062a\u0647 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629.',
       multi: '\u0623\u062e\u062a\u0627\u0631 \u0643\u0644 \u0627\u0644\u0623\u062c\u0648\u0628\u0629 \u0627\u0644\u0635\u062d\u064a\u062d\u0629.',
       dictation: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0633\u0645\u0627\u0639\u0629 \u0648\u0623\u0643\u062a\u0628 \u0645\u0627 \u0623\u0633\u0645\u0639\u0647.',
@@ -1209,10 +1245,33 @@
       vop: '\u0623\u0643\u062a\u0628 \u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u062a\u062d\u062a \u0627\u0644\u062e\u0637.',
       joints: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0633\u0645 \u0627\u0644\u0645\u0641\u0635\u0644 \u062b\u0645 \u0639\u0644\u0649 \u0631\u0642\u0645\u0647 \u0641\u064a \u0627\u0644\u0631\u0633\u0645.',
       zone: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0639\u0646\u0635\u0631 \u062b\u0645 \u0639\u0644\u0649 \u0628\u064a\u062a\u0647.',
-      tapart: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0635\u0648\u0631\u0629 \u0627\u0644\u062a\u064a \u062a\u0646\u0627\u0633\u0628 \u0627\u0644\u062c\u0645\u0644\u0629.',
+      tapart: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0635\u0648\u0631\u0629 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629.',
+      arrows: '\u0633\u0645\u0650\u0651 \u0643\u0644 \u0639\u062f\u062f.',
+      colorie: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u0644\u0648\u0646 \u062b\u0645 \u0627\u0644\u0635\u0648\u0631\u0629.',
       place: '\u0623\u062e\u062a\u0627\u0631 \u0642\u064a\u0645\u0629 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0645\u0633\u0637\u0631.',
       net: '\u0623\u0636\u0639 \u0643\u0644 \u0635\u0641\u0629 \u0641\u064a \u0645\u0643\u0627\u0646\u0647\u0627 \u0645\u0646 \u0627\u0644\u0634\u0628\u0643\u0629.',
       opwrite: '\u0623\u0643\u062a\u0628 \u0627\u0644\u0639\u062f\u062f\u064a\u0646 \u0641\u064a \u0627\u0644\u062e\u0627\u0646\u062a\u064a\u0646\u060c \u0623\u062e\u062a\u0627\u0631 \u2212 \u0623\u0648 +\u060c \u062b\u0645 \u0623\u0643\u062a\u0628 \u0627\u0644\u062c\u0648\u0627\u0628.'
+    };
+    /* consigne francaise : meme role, meme brievete, une seule ligne */
+    var INSTR_FR = {
+      choice: 'Choisis la bonne réponse.',
+      link: 'Touche l\'image puis son mot.',
+      order: 'Range les mots dans l\'ordre.',
+      cloze: 'Choisis le mot, puis complète.',
+      match: 'Choisis la forme qui convient.',
+      multi: 'Choisis toutes les bonnes réponses.',
+      dictation: 'Écoute puis écris ce que tu entends.',
+      paint: 'Choisis une couleur puis touche la partie.',
+      counter: 'Touche + pour chaque élément.',
+      vop: 'Écris le résultat sous la ligne.',
+      joints: 'Touche le nom puis son numéro.',
+      zone: 'Touche l\'élément puis sa maison.',
+      tapart: 'Touche la bonne image.',
+      arrows: 'Nomme chaque numéro.',
+      colorie: 'Choisis la couleur puis l\'image.',
+      place: 'Choisis la valeur du chiffre souligné.',
+      net: 'Place chaque case dans le quadrillage.',
+      opwrite: 'Écris les deux nombres, puis la réponse.'
     };
     function plainTxt(t) {
       return String(t || '').replace(/[\u064B-\u0652\u0640]/g, '')
@@ -1220,7 +1279,7 @@
         .replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
     }
     function instrFor(b) {
-      var txt = INSTR[b.t];
+      var txt = (fr ? INSTR_FR : INSTR)[b.t];
       if (!txt) return '';
       /* l'entete porte deja la consigne generique : inutile de la redire */
       if (b.t !== 'opwrite' && genLabel(b)) return '';
@@ -1253,8 +1312,44 @@
       else if (b.t === 'vsetup') lab = fr ? 'Pose et calcule' : 'أنجز العملية';
       else if (b.t === 'select') lab = fr ? 'Choisis le mot qui convient'
         : (/^math/.test(String(b.id || '')) ? 'أختار الجواب' : 'أختار الكلمة المناسبة');
-      else if (b.t === 'check') lab = fr ? 'Coche si la phrase est correcte' : 'أعلّم إن كانت العبارة صحيحة';
+      else if (b.t === 'check') lab = fr
+        ? (b.img ? 'Coche les phrases qui correspondent à l\'image' : 'Coche si la phrase est correcte')
+        : 'أعلّم إن كانت العبارة صحيحة';
       return lab || '';
+    }
+    /* francais : le texte de l'item, celui qui se lit a cote du haut-parleur */
+    function frItemText(b) {
+      var GAP = '___';
+      var one = function (t) {
+        return String(t == null ? '' : t).replace(/\{\d*\}|_{2,}/g, GAP).replace(/\s+/g, ' ').trim();
+      };
+      var t = b.t;
+      if (t === 'select' && (b.options || []).length && /\{\d*\}|_{2,}/.test(b.prompt || '')) {
+        return one(String(b.prompt).replace(/\{\d*\}|_{2,}/g, '(' + b.options.join(' / ') + ')'));
+      }
+      if (t === 'fill' && /\{\d*\}|_{2,}/.test(b.prompt || '')) return one(b.prompt);
+      if (t === 'cloze' && (b.items || []).length) {
+        return b.items.map(function (it) { return one([it.before || '', GAP, it.after || ''].join(' ')); }).join(' · ');
+      }
+      if (t === 'match' && (b.pairs || []).length) {
+        return b.pairs.map(function (p) { return one(p[0]); }).filter(Boolean).join(' · ');
+      }
+      if (t === 'colorie' && b.say) return one(b.say);
+      if (t === 'link' && (b.right || []).length) {
+        return b.right.map(function (w) { return one(w); }).filter(Boolean).join(' · ');
+      }
+      if (t === 'check' && (b.items || []).length) {
+        return b.items.map(function (it) { return one(it.text); }).filter(Boolean).join(' · ');
+      }
+      if (t === 'order' && (b.items || []).length && !(b.images || []).length) {
+        var R = window.RAIDA_TYPES;
+        var idx = (R && R.shuffledNotSorted)
+          ? R.shuffledNotSorted(b.items.length, b.id || 'order')
+          : b.items.map(function (_, i) { return i; });
+        var words = idx.map(function (i) { return one(b.items[i]); }).filter(Boolean);
+        if (words.length) return words.join(' ');
+      }
+      return '';
     }
     function headOf(b) { return cardPrompt(b) || genLabel(b); }
     /* une ligne trop large se reduit, elle ne se coupe pas */
@@ -1297,7 +1392,7 @@
       var shead = el('div', 'section-head');
       shead.appendChild(el('span', 'code', sec.code || ''));
       shead.appendChild(el('span', 'ttl', sec.title || ''));
-      if (!m.nomarks) shead.appendChild(el('span', 'pts', fmt(sec.points) + ' نقطة'));
+      if (!m.nomarks) shead.appendChild(el('span', 'pts', fmt(sec.points) + (fr ? (sec.points > 1 ? ' pts' : ' pt') : ' نقطة')));
       var counts = {}, order = [];
       sec.blocks.forEach(function (b) {
         if (!isScored(b)) return;
@@ -1342,17 +1437,30 @@
         var headPrompt = ownPrompt || headLabel;
         var headIsLabel = !!headPrompt && headPrompt !== ownPrompt;
         var cardInstr = instrFor(b);
+        /* francais : la ligne du haut porte l'item lui-meme (phrase a trous,
+           mots a ranger, phrase avec ses choix) et la voix lit exactement
+           cette ligne ; la consigne generique reste dans l'entete de section */
+        var frItem = fr0 ? (frItemText(b) || ownPrompt || '') : '';
+        var frInstr = fr0 ? frItem : '';
         var sp = el('button', 'q-say');
         sp.innerHTML = ICONS.speaker;
         sp.type = 'button';
         sp.setAttribute('aria-label', 'اسمع السؤال');
         sp.onclick = function () {
-          var spoken = cardInstr
-            ? cardInstr.replace(/\s*\.$/, '') + (rawPrompt ? '. ' + rawPrompt : '.')
-            : (b.say || (headIsLabel ? (headLabel ? headLabel + '. ' : '') + (rawPrompt || '') : rawPrompt) || '');
+          /* francais : la voix lit exactement ce qui est ecrit sur la carte */
+          var spoken;
+          if (fr0) {
+            var vis = (pr && pr.style.display !== 'none' && headPrompt)
+              ? String(pr.textContent || '').replace(/\s+/g, ' ').trim() : '';
+            spoken = [frInstr, vis].filter(Boolean).join('. ');
+          } else {
+            spoken = cardInstr
+              ? cardInstr.replace(/\s*\.$/, '') + (rawPrompt ? '. ' + rawPrompt : '.')
+              : (b.say || (headIsLabel ? (headLabel ? headLabel + '. ' : '') + (rawPrompt || '') : rawPrompt) || '');
+          }
           window.RAIDA_SPEAK(spoken, b.lang || s.lang || 'ar');
         };
-        qh.appendChild(sp);
+        if (!(fr0 && !frInstr)) qh.appendChild(sp);
         var head = headPrompt
           ? { prompt: headPrompt, prompt_note: b.prompt_note, dir: b.dir }
           : b;
@@ -1362,8 +1470,22 @@
         /* l'etiquette generique est deja dans l'entete de la section : la carte
            ne garde que son enonce propre, le haut-parleur reste. */
         var hidePr = !headPrompt || headPrompt === secInstr || (b.t === 'compare' && b.mode === 'sign');
-        if (hidePr) pr.style.display = 'none';
+        var frOwnPrompt = fr0 && !frItem && !!ownPrompt && headPrompt === ownPrompt;
+        if (fr0) {
+          if (frInstr) qh.insertBefore(el('div', 'q-instr q-instr-in', frInstr), pr);
+          if (!frOwnPrompt) pr.style.display = 'none';
+        } else if (hidePr) {
+          pr.style.display = 'none';
+        }
         card.appendChild(qh);
+        if (frOwnPrompt) {
+          /* l'enonce propre de la carte passe sous la ligne de consigne */
+          qh.removeChild(pr);
+          pr.style.display = '';
+          var prow = el('div', 'q-prompt');
+          prow.appendChild(pr);
+          card.appendChild(prow);
+        }
         if (Array.isArray(b.sents) && b.sents.length) {
           card.appendChild(el('div', 'sents-pin', b.sents.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n')));
         }
@@ -1378,11 +1500,20 @@
         }
         var headText = (pr.textContent || '').trim();
         var spokenText = b.say || (headIsLabel ? (headLabel ? headLabel + '. ' : '') + (rawPrompt || '') : rawPrompt) || '';
-        if (cardInstr) card.appendChild(el('div', 'q-instr', cardInstr));
+        if (cardInstr && !fr0) card.appendChild(el('div', 'q-instr', cardInstr));
         var qbody = el('div', 'q-body');
         card.appendChild(qbody);
         var inst = renderBlock(b, card);
         qbody.appendChild(inst.el);
+        /* francais : l'item est deja sur la ligne du haut, le corps ne le repete pas */
+        if (fr0 && frItem && b.t === 'select') {
+          var bl = inst.el.querySelector('.lbl');
+          if (bl && bl.textContent.trim()) bl.style.display = 'none';
+        }
+        if (fr0 && frItem && b.t === 'colorie') {
+          var cs2 = inst.el.querySelector('.clg-say');
+          if (cs2) cs2.style.display = 'none';
+        }
         if (window.RAIDA_TYPES.pads) window.RAIDA_TYPES.pads(qbody);
         if (isCompact(b)) {
           if (!grid) { grid = el('div', 'qgrid'); body.appendChild(grid); }
@@ -1398,10 +1529,10 @@
 
     /* ---- barre du bas : un seul bouton de correction pour tout le modele ---- */
     var bar = el('div', 'bar');
-    var chk = el('button', 'primary', '✅ تصحيح');
+    var chk = el('button', 'primary', fr ? '✅ Corriger' : '✅ تصحيح');
     chk.type = 'button';
     chk.onclick = function () { checkModel(sid, mi); };
-    var rst = el('button', 'ghost', '🔄 إعادة');
+    var rst = el('button', 'ghost', fr ? '🔄 Recommencer' : '🔄 إعادة');
     rst.type = 'button';
     rst.onclick = function () { S.ans = {}; viewModel(sid, mi); };
     bar.appendChild(chk);
@@ -1413,7 +1544,7 @@
       var done = S.live.filter(function (x) { return x.inst.answered(); }).length;
       var pct = totalScored ? Math.round(done / totalScored * 100) : 0;
       fill.style.width = pct + '%';
-      lab.textContent = done + ' من ' + totalScored + ' سؤالا';
+      lab.textContent = fr ? (done + ' / ' + totalScored + ' questions') : (done + ' من ' + totalScored + ' سؤالا');
     }
     S.updateProgress = updateProgress;
     updateProgress();
@@ -1458,7 +1589,7 @@
     var st = S.ans[b.id] || (S.ans[b.id] = {});
     var fn = window.RAIDA_TYPES[b.t];
     if (!fn) {
-      var d = el('div', 'muted', 'نوع غير معروف: ' + b.t);
+      var d = el('div', 'muted', (window.RAIDA_LANG === 'fr' ? 'Type inconnu : ' : 'نوع غير معروف: ') + b.t);
       return { el: d, credit: function () { return 0; }, answered: function () { return false; }, mark: function () { }, fix: function () { return ''; } };
     }
     var inst = fn(b, st, function () { if (S.updateProgress) S.updateProgress(); });
@@ -1500,7 +1631,7 @@
     if (S.checked) return;
     S.checked = true;
     if (S.bar && S.bar.chk) {
-      S.bar.chk.textContent = '✓ تم التصحيح';
+      S.bar.chk.textContent = window.RAIDA_LANG === 'fr' ? '✓ Corrigé' : '✓ تم التصحيح';
       S.bar.chk.disabled = true;
     }
     var m = S.model;
@@ -1510,7 +1641,7 @@
       if (!isScored(x.b)) {
         /* bloc non note (coloriage libre) : on accuse reception, sans note */
         x.card.classList.add('done');
-        x.inst.el.appendChild(el('div', 'done-badge', '✓ تم'));
+        x.inst.el.appendChild(el('div', 'done-badge', window.RAIDA_LANG === 'fr' ? '✓ Fait' : '✓ تم'));
         x.inst.el.querySelectorAll('input,select,textarea,button').forEach(function (n) {
           if (n.tagName !== 'BUTTON') n.disabled = true;
         });
@@ -1543,7 +1674,13 @@
     showResult(res, sid, mi);
   }
 
-  function encouraging(t) {
+  function encouraging(t, fr) {
+    if (fr) {
+      if (t >= 9) return ['🏆', 'Excellent ! Tu es un champion.'];
+      if (t >= 7) return ['🌟', 'Bravo ! Tu y es presque.'];
+      if (t >= 5) return ['👏', 'Bien ! Revois tes erreurs et tu progresseras.'];
+      return ['💪', 'Courage ! Chaque essai t\'apprend quelque chose.'];
+    }
     if (t >= 9) return ['🏆', 'ممتاز! أنت بطل.'];
     if (t >= 7) return ['🌟', 'أحسنت! بقي القليل للقمة.'];
     if (t >= 5) return ['👏', 'جيد! راجع أخطاءك وستتحسن.'];
@@ -1551,6 +1688,8 @@
   }
 
   function showResult(res, sid, mi) {
+    var fr = !!(DATA[sid] && DATA[sid].lang === 'fr');
+    window.RAIDA_LANG = fr ? 'fr' : 'ar';
     if (S.bar && S.bar.el && S.bar.el.parentNode) S.bar.el.parentNode.removeChild(S.bar.el);
     var box = el('div', 'result');
     box.id = 'result-box';
@@ -1558,21 +1697,21 @@
     if (nm) {
       /* modele sans notes : on corrige, on n'affiche aucun total */
       box.appendChild(el('div', 'stars', '✅'));
-      box.appendChild(el('div', 'msg', 'تمّ التصحيح. راجع ما أخطأت فيه ثم أعد المحاولة.'));
-      box.appendChild(el('div', 'muted', 'هذا النموذج بلا نقط: الصواب والخطأ فقط.'));
+      box.appendChild(el('div', 'msg', fr ? 'Corrigé. Revois tes erreurs puis recommence.' : 'تمّ التصحيح. راجع ما أخطأت فيه ثم أعد المحاولة.'));
+      box.appendChild(el('div', 'muted', fr ? 'Ce modèle ne compte pas de points : juste vrai ou faux.' : 'هذا النموذج بلا نقط: الصواب والخطأ فقط.'));
     } else {
       var ring = el('div', 'score-ring');
       ring.style.setProperty('--p', Math.max(0, Math.min(100, res.total * 10)));
       var inner = el('div', 'center');
       inner.appendChild(el('div', 'val', fmt(res.total)));
-      inner.appendChild(el('div', 'of', 'من 10'));
+      inner.appendChild(el('div', 'of', fr ? 'sur 10' : 'من 10'));
       ring.appendChild(inner);
       box.appendChild(ring);
-      var e = encouraging(res.total);
+      var e = encouraging(res.total, fr);
       box.appendChild(el('div', 'stars', e[0]));
       box.appendChild(el('div', 'msg', e[1]));
       var who = store('raida.name');
-      if (who) box.appendChild(el('div', 'who', 'النقطة لـ ' + who));
+      if (who) box.appendChild(el('div', 'who', (fr ? 'Note de ' : 'النقطة لـ ') + who));
       var det = el('div', 'detail');
       res.sections.forEach(function (s) {
         var r = el('div', 'row2');
@@ -1585,22 +1724,22 @@
     }
 
     var acts = el('div', 'result-actions');
-    var again = el('button', 'primary', '🔄 أعد المحاولة');
+    var again = el('button', 'primary', fr ? '🔄 Recommencer' : '🔄 أعد المحاولة');
     again.type = 'button';
     again.onclick = function () { S.ans = {}; viewModel(sid, mi); };
-    var review = el('button', 'ghost', '🔍 راجع أخطائي');
+    var review = el('button', 'ghost', fr ? '🔍 Voir mes erreurs' : '🔍 راجع أخطائي');
     review.type = 'button';
     review.onclick = function () { reviewMistakes(sid, mi); };
     acts.appendChild(again);
     acts.appendChild(review);
     if (canPrint()) {
-      var p2 = el('button', 'ghost', '🖨️ طبع النموذج A4');
+      var p2 = el('button', 'ghost', fr ? '🖨️ Imprimer le modèle A4' : '🖨️ طبع النموذج A4');
       p2.type = 'button';
       p2.onclick = function () { printModel(sid, mi); };
       acts.appendChild(p2);
     }
     if (window.html2pdf && !nm) {
-      var pdf = el('button', 'ghost', '📄 حمّل النتيجة PDF');
+      var pdf = el('button', 'ghost', fr ? '📄 Télécharger le résultat PDF' : '📄 حمّل النتيجة PDF');
       pdf.type = 'button';
       pdf.onclick = function () {
         try {
@@ -1681,6 +1820,24 @@
     });
     return out;
   }
+  /* une illustration large (scène) : on garde ses proportions sur le papier */
+  function a4svgBox(html, wmm) {
+    var d = a4el('div', 'a4-art');
+    if (!html) return d;
+    var vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(html);
+    var w = vb ? +vb[1] : 360, h = vb ? +vb[2] : 360;
+    var W = 720, H = Math.round(720 * h / w);
+    var img = document.createElement('img');
+    img.src = PNG_CACHE[html] || ('data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent(html.replace('<svg ', '<svg width="' + W + '" height="' + H + '" ')));
+    img.alt = '';
+    img.style.width = wmm + 'mm';
+    img.style.height = (wmm * h / w) + 'mm';
+    img.style.objectFit = 'contain';
+    img.style.display = 'block';
+    d.appendChild(img);
+    return d;
+  }
   function a4svg(html, cls, wmm) {
     var d = a4el('div', cls || 'a4-art');
     if (!html) return d;
@@ -1760,6 +1917,18 @@
       box.setAttribute('dir', b.dir);
       if (b.dir === 'ltr') box.style.textAlign = 'left';
     }
+    /* l'image de l'item (consigne « observe l'image ») s'imprime au-dessus */
+    if (b.img && t !== 'img' && t !== 'page' && t !== 'text' && t !== 'note' && t !== 'list' && t !== 'art') {
+      var bim = document.createElement('img');
+      bim.src = b.img;
+      bim.alt = '';
+      bim.style.width = '32mm';
+      bim.style.height = '32mm';
+      bim.style.objectFit = 'contain';
+      bim.style.display = 'block';
+      bim.style.margin = '1mm 0 2mm';
+      box.appendChild(bim);
+    }
 
     if (t === 'note') {
       box.className = 'a4-note';
@@ -1796,7 +1965,7 @@
     if (t === 'choice' || t === 'multi' || t === 'select') {
       if (b.prompt) box.appendChild(a4stem(b.prompt, b));
       if (b.pic) box.appendChild(a4pic(b.pic));
-      var letters = ['أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د'];
+      var letters = window.RAIDA_LANG === 'fr' ? ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] : ['أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د'];
       if (t === 'select') {
         var row = a4el('div', 'a4-tiles');
         (b.options || []).forEach(function (o) { row.appendChild(a4el('span', 'a4-tile', o)); });
@@ -1841,11 +2010,11 @@
       return box;
     }
     if (t === 'order') {
-      if (b.prompt) box.appendChild(a4stem(b.prompt, b));
+      box.appendChild(a4stem(b.prompt || '', b));
       var tiles = a4el('div', 'a4-tiles');
       (b.items || []).forEach(function (w) { tiles.appendChild(a4el('span', 'a4-tile', w)); });
       box.appendChild(tiles);
-      box.appendChild(a4el('div', 'a4-hint', 'أُرَتِّبُ الْكَلِمَاتِ وَأَكْتُبُ الْجُمْلَةَ:'));
+      box.appendChild(a4el('div', 'a4-hint', window.RAIDA_LANG === 'fr' ? 'Je range les mots et j\'écris la phrase :' : 'أُرَتِّبُ الْكَلِمَاتِ وَأَكْتُبُ الْجُمْلَةَ:'));
       box.appendChild(a4lines(2));
       return box;
     }
@@ -1857,7 +2026,7 @@
         cell.appendChild(a4shape(o, 8.4 * (o.z || 1)));
         srow.appendChild(cell);
       });
-      srow.appendChild(a4el('div', 'a4-shq-cell a4-shq-ask', '؟'));
+      srow.appendChild(a4el('div', 'a4-shq-cell a4-shq-ask', window.RAIDA_LANG === 'fr' ? '?' : '؟'));
       box.appendChild(srow);
       var orow = a4el('div', 'a4-shq-opts');
       (b.options || []).forEach(function (o) {
@@ -1943,6 +2112,22 @@
       box.appendChild(grid);
       return box;
     }
+    if (t === 'arrows') {
+      if (b.prompt) box.appendChild(a4stem(b.prompt, b));
+      box.appendChild(a4svgBox(b.svg, 140));
+      (b.items || []).forEach(function (it) {
+        var row = a4el('div', 'a4-cloze');
+        row.appendChild(a4el('span', null, it.n + '. '));
+        row.appendChild(a4blank(42));
+        box.appendChild(row);
+      });
+      return box;
+    }
+    if (t === 'colorie') {
+      box.appendChild(a4svgBox(b.svg, 140));
+      if (b.say) box.appendChild(a4el('div', 'a4-hint', b.say));
+      return box;
+    }
     if (t === 'opwrite') {
       if (b.prompt) box.appendChild(a4stem(b.prompt, b));
       var secP = window.RAIDA_SEC || null;
@@ -1969,6 +2154,22 @@
       if (b.unit) box.appendChild(a4el('div', 'a4-hint', b.unit));
       return box;
     }
+    if (t === 'match') {
+      /* relier : la liste des formes puis une ligne pointillee par sujet */
+      box.appendChild(a4stem(b.prompt || 'Je relie chaque sujet à la forme qui convient.', b));
+      if (b.options && b.options.length) {
+        var mob = a4el('div', 'a4-bank');
+        b.options.forEach(function (o) { mob.appendChild(a4el('span', 'a4-chip', o)); });
+        box.appendChild(mob);
+      }
+      (b.pairs || []).forEach(function (p) {
+        var mr = a4el('div', 'a4-zone');
+        mr.appendChild(a4el('span', 'a4-zone-h', p[0] + ' →'));
+        mr.appendChild(a4el('span', 'a4-zone-line', ''));
+        box.appendChild(mr);
+      });
+      return box;
+    }
     if (t === 'fill' || t === 'nline' || t === 'vsetup' || t === 'chain') {
       /* le trou s'imprime en pointilles, pas en « {} » */
       var fillP = String(b.prompt || '');
@@ -1982,6 +2183,13 @@
         }
         box.appendChild(a4stem(bb.prompt, bb));
       } else if (b.prompt) box.appendChild(a4stem(b.prompt, b));
+      if (b.bank && b.bank.length) {
+        var fbk = a4el('div', 'a4-bank');
+        b.bank.forEach(function (w) { fbk.appendChild(a4el('span', 'a4-chip', w)); });
+        box.appendChild(fbk);
+        box.appendChild(a4lines(1));
+        return box;
+      }
       box.appendChild(a4lines(1));
       return box;
     }
@@ -2013,9 +2221,11 @@
     var n = S.stage || 1;
     var m = stageModels(s, n)[mi];
     var root = document.createElement('div');
-    root.className = 'a4-root';
+    root.className = 'a4-root' + (window.RAIDA_LANG === 'fr' ? ' a4-ltr' : '');
+    if (window.RAIDA_LANG === 'fr') { root.style.direction = 'ltr'; root.style.textAlign = 'left'; }
     var sheet = document.createElement('div');
     sheet.className = 'a4-sheet';
+    if (window.RAIDA_LANG === 'fr') { sheet.style.direction = 'ltr'; sheet.style.textAlign = 'left'; }
 
     /* entete */
     QN = 0;
@@ -2028,22 +2238,22 @@
     br.appendChild(a4el('span', 'a4-dot', 'ر'));
     var bt = document.createElement('div');
     bt.appendChild(a4el('div', 'a4-brand-t', 'المدرسة الرائدة'));
-    bt.appendChild(a4el('div', 'a4-brand-s', 'المستوى الثاني ابتدائي'));
+    bt.appendChild(a4el('div', 'a4-brand-s', window.RAIDA_LANG === 'fr' ? '2e année primaire' : 'المستوى الثاني ابتدائي'));
     br.appendChild(bt);
     band.appendChild(br);
     var bm = document.createElement('div');
     bm.className = 'a4-band-m';
     bm.appendChild(a4el('div', 'a4-title', m.title));
-    bm.appendChild(a4el('div', 'a4-sub', 'المرحلة ' + n + ' · ' + s.name));
+    bm.appendChild(a4el('div', 'a4-sub', window.RAIDA_LANG === 'fr' ? ('Période ' + n + ' · Français') : ('المرحلة ' + n + ' · ' + s.name)));
     band.appendChild(bm);
     hd.appendChild(band);
     var who = document.createElement('div');
     who.className = 'a4-who';
-    who.appendChild(a4el('span', 'a4-lab', 'الاسم:'));
+    who.appendChild(a4el('span', 'a4-lab', window.RAIDA_LANG === 'fr' ? 'Nom :' : 'الاسم:'));
     who.appendChild(a4blank());
-    who.appendChild(a4el('span', 'a4-lab', 'التاريخ:'));
+    who.appendChild(a4el('span', 'a4-lab', window.RAIDA_LANG === 'fr' ? 'Date :' : 'التاريخ:'));
     var dl = a4blank();
-    dl.style.maxWidth = '45mm';
+    dl.style.maxWidth = window.RAIDA_LANG === 'fr' ? '38mm' : '45mm';
     who.appendChild(dl);
     hd.appendChild(who);
     sheet.appendChild(hd);
@@ -2256,8 +2466,10 @@
       /* pied de page discret, chiffres arabes orientaux */
       var ft = document.createElement('div');
       ft.className = 'a4-foot';
-      ft.setAttribute('dir', 'rtl');
-      ft.textContent = '\u200Fصفحة\u200F ' + easternNum(i + 1) + ' \u200Fمن\u200F ' + easternNum(pages.length);
+      ft.setAttribute('dir', window.RAIDA_LANG === 'fr' ? 'ltr' : 'rtl');
+      if (window.RAIDA_LANG === 'fr') { ft.style.direction = 'ltr'; ft.style.textAlign = 'center'; }
+      ft.textContent = window.RAIDA_LANG === 'fr' ? ('Page ' + (i + 1) + ' / ' + pages.length)
+        : ('\u200Fصفحة\u200F ' + easternNum(i + 1) + ' \u200Fمن\u200F ' + easternNum(pages.length));
       p.appendChild(ft);
     });
     doc.pages = pages;
@@ -2318,7 +2530,7 @@
       return v ? k + ':' + v : '';
     }).filter(Boolean).join(';') + '}';
   }
-  var A4_CSS = ".a4-root{position:static;width:180mm;background:#fff;color:var(--ink,#12203a); direction:rtl;text-align:right;font-family:inherit} .a4-sheet{width:180mm;background:#fff} /* bandeau : celui de l'application, pose sur la feuille */ .a4-head{margin-bottom:2.6mm} .a4-band{display:flex;align-items:center;justify-content:space-between;gap:4mm; background:var(--navy,#0f2a5c);color:#fff;border-radius:3mm;padding:3mm 4mm; border-bottom:1mm solid var(--gold,#f2b705)} .a4-brand{display:flex;align-items:center;gap:2.6mm} .a4-dot{width:8mm;height:8mm;border-radius:2.4mm;background:var(--gold,#f2b705); color:var(--navy,#0f2a5c);font-weight:800;font-size:11pt;display:flex; align-items:center;justify-content:center;flex:none} .a4-brand-t{font-weight:800;font-size:11pt;line-height:1.2} .a4-brand-s{font-size:8pt;opacity:.85} .a4-band-m{text-align:left} .a4-title{font-size:13pt;font-weight:800;line-height:1.25} .a4-sub{font-size:8.5pt;opacity:.9;margin-top:.4mm} .a4-who{display:flex;gap:3mm;align-items:flex-end;margin-top:2.4mm;font-size:9.5pt; background:#fff;border:.3mm solid var(--line,#e6e1d5);border-radius:2.6mm;padding:2mm 3mm} .a4-lab{font-weight:700} .a4-blank{flex:1;border-bottom:.3mm dotted var(--muted,#5c6a82);height:4.6mm;min-width:28mm} .a4-page{width:180mm;height:266mm;overflow:hidden;page-break-after:always;break-after:page;position:relative} .a4-foot{position:absolute;left:0;right:0;bottom:4.5mm;text-align:center;font-size:8pt;color:var(--muted,#5c6a82);direction:rtl;unicode-bidi:isolate} .a4-page.a4-last{page-break-after:auto;break-after:auto} /* titre de section : pastille de couleur comme dans l'application */ .a4-sec{font-size:10.5pt;font-weight:800;margin:2.4mm 0 1.2mm;padding:1.5mm 3mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); border-right:1.2mm solid var(--accent,#0f2a5c);border-radius:2mm; page-break-after:avoid;break-after:avoid} /* chaque question : une carte blanche, coins arrondis, filet clair */ .a4-item{background:#fff;border:.3mm solid var(--line,#e6e1d5);border-radius:2.6mm; padding:2.2mm 2.8mm;margin:1.8mm 0;page-break-inside:avoid;break-inside:avoid} .a4-note{font-size:9.5pt;line-height:1.6;margin:1.2mm 0;white-space:pre-line} .a4-note.big{background:var(--accent-soft,#e7ecf7);border-radius:2mm;padding:2mm 2.6mm} .a4-text h3{font-size:11pt;margin:0 0 1.2mm;color:var(--accent,#0f2a5c)} .a4-text p{font-size:9.8pt;line-height:1.85;margin:0;white-space:pre-line;text-align:justify} .a4-art-wrap{margin:1.6mm 0} .a4-art{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0} .a4-art>img{width:38mm;height:38mm;display:block;border-radius:2.4mm;background:transparent} .a4-q{font-size:9.8pt;font-weight:700;line-height:1.6;margin-bottom:1mm} .a4-num{display:inline-flex;width:5.6mm;height:5.6mm;border-radius:1.6mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); font-weight:800;font-size:8.5pt;align-items:center;justify-content:center; vertical-align:middle;margin-left:1.4mm} .a4-say{display:inline-flex;align-items:center;justify-content:center;min-width:5.6mm; height:5.6mm;padding:0 1.2mm;border:.3mm solid var(--accent,#0f2a5c);border-radius:1.6mm; color:var(--accent,#0f2a5c);font-size:8pt;vertical-align:middle;margin-right:1.4mm} .a4-opt{display:flex;gap:2mm;align-items:flex-start;font-size:9.8pt;line-height:1.65;margin:.6mm 0} .a4-key{font-weight:800;min-width:4mm;color:var(--accent,#0f2a5c)} .a4-opt-t{flex:1} .a4-box{display:inline-block;width:3.4mm;height:3.4mm;border:.3mm solid var(--muted,#5c6a82); flex:none;margin-top:1.1mm;border-radius:.6mm} .a4-lines{margin:1mm 0 0} .a4-line{height:6.6mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-cloze{display:flex;gap:3mm;align-items:center;margin:1.2mm 0} .a4-cloze-art{width:24mm;flex:none} .a4-cloze-art>img{width:24mm;height:24mm;display:block;border-radius:2mm;background:transparent} .a4-cloze .sen{font-size:9.8pt;line-height:1.9;flex:1} .a4-blank{display:inline-block;min-width:24mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-bank{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0 1.2mm} .a4-chip{border:.28mm solid var(--accent,#0f2a5c);color:var(--accent,#0f2a5c); border-radius:1.6mm;padding:.5mm 2.2mm;font-size:9.2pt;background:var(--accent-soft,#e7ecf7)} .a4-tiles{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0} .a4-tile{border:.28mm solid var(--line,#e6e1d5);border-radius:1.6mm;padding:.7mm 2.4mm;font-size:9.8pt} .a4-hint{font-size:9pt;color:var(--muted,#5c6a82);margin-top:1mm} .a4-tap{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0 0} .a4-tap-cell{width:38mm;text-align:center} .a4-tap-art>img{width:38mm;height:38mm;display:block;object-fit:contain;border-radius:2.4mm;background:transparent} .a4-link{display:flex;gap:6mm;justify-content:space-between;margin:1.2mm 0} .a4-link-col{flex:1} .a4-link-row{font-size:9.8pt;line-height:1.9;display:flex;align-items:center;gap:2mm} .a4-link-row>img{border-radius:1.6mm;background:transparent} .a4-zone{display:flex;align-items:flex-end;gap:2mm;margin:1.6mm 0} .a4-zone-h{font-weight:800;font-size:9.8pt} .a4-zone-line{flex:1;border-bottom:.28mm dotted var(--muted,#5c6a82);height:5mm} .a4-tap-cell .a4-box{margin:1.2mm auto 0;display:block} .a4-list div{font-size:9.8pt;line-height:1.8} .a4-sub{display:block} .a4-pic{margin:1.2mm 0;display:flex;justify-content:center} .a4-shq{display:flex;gap:1.6mm;flex-wrap:wrap;justify-content:center;margin:1.6mm 0;direction:ltr} .a4-shq-cell{width:12mm;height:12mm;border:.3mm solid var(--line,#e6e1d5);border-radius:2.2mm;background:#fff;display:flex;align-items:center;justify-content:center} .a4-shq-cell.a4-shq-ask{border-color:var(--accent,#0f2a5c);color:var(--accent,#0f2a5c);font-weight:800;font-size:13pt} .a4-shq-cell.a4-shq-blank{border-style:dashed;border-color:var(--accent,#0f2a5c);background:var(--accent-soft,#e7ecf7)} .a4-shq-img{display:flex;align-items:center;justify-content:center} .a4-shq-opts{display:flex;gap:4mm;justify-content:center;margin-top:2mm;direction:ltr} .a4-shq-opt{display:flex;flex-direction:column;align-items:center;gap:1mm} .a4-shq-opt .a4-box{margin:0} .a4-op{display:flex;align-items:center;gap:2.5mm;direction:rtl;justify-content:flex-start;margin:1.2mm 0} .a4-op.a4-op2{direction:ltr} .a4-opbox{display:inline-block;width:14mm;height:8.4mm;border:.3mm solid var(--muted,#5c6a82);border-radius:1.8mm;background:#fff} .a4-opbox.a4-opsg{width:8mm} .a4-opbox.a4-opop{width:32mm} .a4-opbox.a4-opans{width:16mm} .a4-opeq{font-weight:800;font-size:11pt}";
+  var A4_CSS = ".a4-root{position:static;width:180mm;background:#fff;color:var(--ink,#12203a); direction:rtl;text-align:right;font-family:inherit} .a4-sheet{width:180mm;background:#fff} /* bandeau : celui de l'application, pose sur la feuille */ .a4-head{margin-bottom:2.6mm} .a4-band{display:flex;align-items:center;justify-content:space-between;gap:4mm; background:var(--navy,#0f2a5c);color:#fff;border-radius:3mm;padding:3mm 4mm; border-bottom:1mm solid var(--gold,#f2b705)} .a4-brand{display:flex;align-items:center;gap:2.6mm} .a4-dot{width:8mm;height:8mm;border-radius:2.4mm;background:var(--gold,#f2b705); color:var(--navy,#0f2a5c);font-weight:800;font-size:11pt;display:flex; align-items:center;justify-content:center;flex:none} .a4-brand-t{font-weight:800;font-size:11pt;line-height:1.2} .a4-brand-s{font-size:8pt;opacity:.85} .a4-band-m{text-align:left} .a4-title{font-size:13pt;font-weight:800;line-height:1.25} .a4-sub{font-size:8.5pt;opacity:.9;margin-top:.4mm} .a4-who{display:flex;gap:3mm;align-items:flex-end;margin-top:2.4mm;font-size:9.5pt; background:#fff;border:.3mm solid var(--line,#e6e1d5);border-radius:2.6mm;padding:2mm 3mm} .a4-lab{font-weight:700} .a4-blank{flex:1;border-bottom:.3mm dotted var(--muted,#5c6a82);height:4.6mm;min-width:28mm} .a4-page{width:180mm;height:266mm;overflow:hidden;page-break-after:always;break-after:page;position:relative} .a4-foot{position:absolute;left:0;right:0;bottom:4.5mm;text-align:center;font-size:8pt;color:var(--muted,#5c6a82);direction:rtl;unicode-bidi:isolate} .a4-page.a4-last{page-break-after:auto;break-after:auto} /* titre de section : pastille de couleur comme dans l'application */ .a4-sec{font-size:10.5pt;font-weight:800;margin:2.4mm 0 1.2mm;padding:1.5mm 3mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); border-right:1.2mm solid var(--accent,#0f2a5c);border-radius:2mm; page-break-after:avoid;break-after:avoid} /* chaque question : une carte blanche, coins arrondis, filet clair */ .a4-item{background:#fff;border:.3mm solid var(--line,#e6e1d5);border-radius:2.6mm; padding:2.2mm 2.8mm;margin:1.8mm 0;page-break-inside:avoid;break-inside:avoid} .a4-note{font-size:9.5pt;line-height:1.6;margin:1.2mm 0;white-space:pre-line} .a4-note.big{background:var(--accent-soft,#e7ecf7);border-radius:2mm;padding:2mm 2.6mm} .a4-text h3{font-size:11pt;margin:0 0 1.2mm;color:var(--accent,#0f2a5c)} .a4-text p{font-size:9.8pt;line-height:1.85;margin:0;white-space:pre-line;text-align:justify} .a4-art-wrap{margin:1.6mm 0} .a4-art{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0} .a4-art>img{width:38mm;height:38mm;display:block;border-radius:2.4mm;background:transparent} .a4-q{font-size:9.8pt;font-weight:700;line-height:1.6;margin-bottom:1mm} .a4-num{display:inline-flex;width:5.6mm;height:5.6mm;border-radius:1.6mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); font-weight:800;font-size:8.5pt;align-items:center;justify-content:center; vertical-align:middle;margin-left:1.4mm} .a4-say{display:inline-flex;align-items:center;justify-content:center;min-width:5.6mm; height:5.6mm;padding:0 1.2mm;border:.3mm solid var(--accent,#0f2a5c);border-radius:1.6mm; color:var(--accent,#0f2a5c);font-size:8pt;vertical-align:middle;margin-right:1.4mm} .a4-opt{display:flex;gap:2mm;align-items:flex-start;font-size:9.8pt;line-height:1.65;margin:.6mm 0} .a4-key{font-weight:800;min-width:4mm;color:var(--accent,#0f2a5c)} .a4-opt-t{flex:1} .a4-box{display:inline-block;width:3.4mm;height:3.4mm;border:.3mm solid var(--muted,#5c6a82); flex:none;margin-top:1.1mm;border-radius:.6mm} .a4-lines{margin:1mm 0 0} .a4-line{height:6.6mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-cloze{display:flex;gap:3mm;align-items:center;margin:1.2mm 0} .a4-cloze-art{width:24mm;flex:none} .a4-cloze-art>img{width:24mm;height:24mm;display:block;border-radius:2mm;background:transparent} .a4-cloze .sen{font-size:9.8pt;line-height:1.9;flex:1} .a4-blank{display:inline-block;min-width:24mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-bank{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0 1.2mm} .a4-chip{border:.28mm solid var(--accent,#0f2a5c);color:var(--accent,#0f2a5c); border-radius:1.6mm;padding:.5mm 2.2mm;font-size:9.2pt;background:var(--accent-soft,#e7ecf7)} .a4-tiles{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0} .a4-tile{border:.28mm solid var(--line,#e6e1d5);border-radius:1.6mm;padding:.7mm 2.4mm;font-size:9.8pt} .a4-hint{font-size:9pt;color:var(--muted,#5c6a82);margin-top:1mm} .a4-tap{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0 0} .a4-tap-cell{width:38mm;text-align:center} .a4-tap-art>img{width:38mm;height:38mm;display:block;object-fit:contain;border-radius:2.4mm;background:transparent} .a4-link{display:flex;gap:6mm;justify-content:space-between;margin:1.2mm 0} .a4-link-col{flex:1} .a4-link-row{font-size:9.8pt;line-height:1.9;display:flex;align-items:center;gap:2mm} .a4-link-row>img{border-radius:1.6mm;background:transparent} .a4-zone{display:flex;align-items:flex-end;gap:2mm;margin:1.6mm 0} .a4-zone-h{font-weight:800;font-size:9.8pt} .a4-zone-line{flex:1;border-bottom:.28mm dotted var(--muted,#5c6a82);height:5mm} .a4-tap-cell .a4-box{margin:1.2mm auto 0;display:block} .a4-list div{font-size:9.8pt;line-height:1.8} .a4-sub{display:block} .a4-pic{margin:1.2mm 0;display:flex;justify-content:center} .a4-shq{display:flex;gap:1.6mm;flex-wrap:wrap;justify-content:center;margin:1.6mm 0;direction:ltr} .a4-shq-cell{width:12mm;height:12mm;border:.3mm solid var(--line,#e6e1d5);border-radius:2.2mm;background:#fff;display:flex;align-items:center;justify-content:center} .a4-shq-cell.a4-shq-ask{border-color:var(--accent,#0f2a5c);color:var(--accent,#0f2a5c);font-weight:800;font-size:13pt} .a4-shq-cell.a4-shq-blank{border-style:dashed;border-color:var(--accent,#0f2a5c);background:var(--accent-soft,#e7ecf7)} .a4-shq-img{display:flex;align-items:center;justify-content:center} .a4-shq-opts{display:flex;gap:4mm;justify-content:center;margin-top:2mm;direction:ltr} .a4-shq-opt{display:flex;flex-direction:column;align-items:center;gap:1mm} .a4-shq-opt .a4-box{margin:0} .a4-op{display:flex;align-items:center;gap:2.5mm;direction:rtl;justify-content:flex-start;margin:1.2mm 0} .a4-op.a4-op2{direction:ltr} .a4-opbox{display:inline-block;width:14mm;height:8.4mm;border:.3mm solid var(--muted,#5c6a82);border-radius:1.8mm;background:#fff} .a4-opbox.a4-opsg{width:8mm} .a4-opbox.a4-opop{width:32mm} .a4-opbox.a4-opans{width:16mm} .a4-opeq{font-weight:800;font-size:11pt} .a4-root.a4-ltr{direction:ltr;text-align:left} .a4-root.a4-ltr .a4-band-m{text-align:right} .a4-root.a4-ltr .a4-foot{direction:ltr} .a4-root.a4-ltr .a4-num{margin-left:0;margin-right:1.4mm} .a4-root.a4-ltr .a4-say{margin-right:0;margin-left:1.4mm} .a4-root.a4-ltr .a4-op{direction:ltr} .a4-root.a4-ltr .a4-opt{flex-direction:row}";
   function sheetHTML(doc) {
     var clone = doc.sheet.cloneNode(true);
     /* la feuille de style de l'application est liee par son chemin relatif :
@@ -2326,7 +2538,8 @@
        sont exactement celles de l'application. Les regles A4 sont aussi
        recopiees quand le navigateur les laisse lire (http), sans dependre
        de cette lecture (file:// la refuse). */
-    return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' +
+    var frp = window.RAIDA_LANG === 'fr';
+    return '<!DOCTYPE html><html dir="' + (frp ? 'ltr' : 'rtl') + '" lang="' + (frp ? 'fr' : 'ar') + '"><head><meta charset="utf-8">' +
       '<title>' + (doc.m.title || '') + '</title>' +
       '<link rel="stylesheet" href="assets/css/app.css">' +
       '<style>' + a4vars() + A4_CSS + a4css() +
@@ -2362,6 +2575,7 @@
 
   function printModel(sid, mi) {
     if (window.RAIDA_STOP_SPEAK) window.RAIDA_STOP_SPEAK();
+    window.RAIDA_LANG = (DATA[sid] && DATA[sid].lang === 'fr') ? 'fr' : 'ar';
     var br = printBridge();
     if (!br && !window.html2pdf) {
       note('الطباعة غير متاحة في هذه النسخة.');
@@ -2427,8 +2641,10 @@
     app.innerHTML = '';
     header({ back: sPath(S.stage || 1, sid) });
     var hero = el('div', 'hero');
-    hero.appendChild(el('h1', null, 'أخطائي في ' + m.title));
-    hero.appendChild(el('p', null, 'راجع هذه الأسئلة ثم أعد المحاولة.'));
+    var fr = !!(DATA[sid] && DATA[sid].lang === 'fr');
+    window.RAIDA_LANG = fr ? 'fr' : 'ar';
+    hero.appendChild(el('h1', null, (fr ? 'Mes erreurs : ' : 'أخطائي في ') + m.title));
+    hero.appendChild(el('p', null, fr ? 'Revois ces questions puis recommence.' : 'راجع هذه الأسئلة ثم أعد المحاولة.'));
     app.appendChild(hero);
     var qnum = 0, shown = 0;
     m.sections.forEach(function (sec) {
@@ -2460,9 +2676,9 @@
         app.appendChild(card);
       });
     });
-    if (!shown) app.appendChild(el('div', 'center muted', 'لا أخطاء! نتيجة كاملة. 🎉'));
+    if (!shown) app.appendChild(el('div', 'center muted', fr ? 'Aucune erreur ! Score complet. 🎉' : 'لا أخطاء! نتيجة كاملة. 🎉'));
     var bar = el('div', 'bar');
-    var again = el('button', 'primary', '🔄 أعد المحاولة');
+    var again = el('button', 'primary', fr ? '🔄 Recommencer' : '🔄 أعد المحاولة');
     again.type = 'button';
     again.onclick = function () { S.ans = {}; viewModel(sid, mi); };
     bar.appendChild(again);

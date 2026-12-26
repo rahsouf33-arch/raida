@@ -6,6 +6,8 @@
 (function () {
   'use strict';
   var R = (window.RAIDA_TYPES = {});
+  /* la matiere francaise parle francais : meme rendu, textes francais */
+  function FR() { return window.RAIDA_LANG === 'fr'; }
   var LTR_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'];
 
   function el(tag, cls, txt) {
@@ -112,13 +114,13 @@
   /* ---------------- choice (one answer) ---------------- */
   R.choice = function (b, st, onChange) {
     var wrap = el('div'), opts = el('div', 'opts' + (b.row ? ' one-row' : ''));
-    var dir = b.dir || 'rtl';
+    var dir = b.dir || (FR() ? 'ltr' : 'rtl');
     var list = b.fixed ? (b.options || []).slice() : shuffle(b.options);
     list.forEach(function (o, i) {
       var btn = el('button', 'opt');
       btn.type = 'button';
       btn.dir = dir;
-      var k = el('span', 'key', (dir === 'ltr' ? String.fromCharCode(65 + i) : (LTR_LETTERS[i] || String(i + 1))));
+      var k = el('span', 'key', ((dir === 'ltr' || FR()) ? String.fromCharCode(65 + i) : (LTR_LETTERS[i] || String(i + 1))));
       btn.appendChild(k);
       btn.appendChild(el('span', null, o));
       btn.onclick = function () {
@@ -144,7 +146,7 @@
           c.classList.remove('sel');
         });
       },
-      fix: function () { return st.value === b.answer ? '' : 'الجواب الصحيح: ' + b.answer; }
+      fix: function () { return st.value === b.answer ? '' : (FR() ? 'La bonne réponse : ' : 'الجواب الصحيح: ') + b.answer; }
     };
   };
 
@@ -158,7 +160,7 @@
       btn.type = 'button';
       btn.dir = dir;
       btn.dataset.value = o;
-      btn.appendChild(el('span', 'key', LTR_LETTERS[i] || String(i + 1)));
+      btn.appendChild(el('span', 'key', FR() ? String.fromCharCode(65 + i) : (LTR_LETTERS[i] || String(i + 1))));
       btn.appendChild(el('span', null, o));
       if (st.pick.indexOf(o) >= 0) btn.classList.add('sel');
       btn.onclick = function () {
@@ -171,7 +173,7 @@
       opts.appendChild(btn);
     });
     wrap.appendChild(opts);
-    var note = el('div', 'multi-note', 'يمكن اختيار أكثر من جواب.');
+    var note = el('div', 'multi-note', FR() ? 'Tu peux choisir plusieurs réponses.' : 'يمكن اختيار أكثر من جواب.');
     wrap.appendChild(note);
     var total = b.answers.length;
     return {
@@ -195,7 +197,7 @@
         var missing = b.answers.filter(function (v) { return st.pick.indexOf(v) < 0; });
         var extra = st.pick.filter(function (v) { return b.answers.indexOf(v) < 0; });
         if (!missing.length && !extra.length) return '';
-        return 'الجواب الصحيح: ' + b.answers.join(' · ');
+        return (FR() ? 'La bonne réponse : ' : 'الجواب الصحيح: ') + b.answers.join(' · ');
       }
     };
   };
@@ -216,6 +218,7 @@
       if (!parts.some(function (x) { return String(x).trim(); })) row.classList.add('solo-blank');
       var rowTxt = parts.join('').trim();
       if (/[0-9\u0660-\u0669]/.test(rowTxt) && rowTxt.length <= 30) row.classList.add('oneline');
+      if (FR() && rowTxt.length <= 34) row.classList.add('oneline');
       if (parts.length > 2) row.classList.add('multi');
       parts.forEach(function (part, i) {
         if (part) row.appendChild(el('span', /^[,\u060C;\u061B]/.test(part) ? 'punct' : null, part));
@@ -225,9 +228,22 @@
           inp.type = 'text';
           inp.inputMode = b.numeric === false ? 'text' : 'numeric';
           inp.autocomplete = 'off';
-          inp.setAttribute('aria-label', 'الفراغ ' + (k + 1));
+          inp.setAttribute('aria-label', (FR() ? 'Champ ' : 'الفراغ ') + (k + 1));
           inp.dataset.k = k;
           inp.value = st.vals[k] == null ? '' : st.vals[k];
+          if (FR()) {
+            /* meme largeur que la reponse attendue : une case, pas un champ */
+            var _a = String((b.answers || [])[k] == null ? '' : (b.answers || [])[k]);
+            var _w = Math.max(2.4, Math.min(7.5, 0.62 * _a.length + 1.3));
+            inp.style.width = _w + 'em';
+            inp.style.minWidth = _w + 'em';
+            inp.style.maxWidth = _w + 'em';
+            inp.style.height = '1.9em';
+            inp.style.minHeight = '1.9em';
+            inp.style.padding = '0 4px';
+            inp.style.borderRadius = '8px';
+            inp.style.verticalAlign = 'middle';
+          }
           inp.oninput = (function (kk, node) {
             return function () { st.vals[kk] = node.value; onChange(); };
           })(k, inp);
@@ -243,7 +259,7 @@
       inputs.forEach(function (i) {
         i.readOnly = true;
         i.classList.add('tap-slot', 'no-pad');
-        if (!i.value) i.placeholder = '؟';
+        if (!i.value) i.placeholder = FR() ? '' : '؟';
       });
       function syncChips() {
         chips.forEach(function (c) {
@@ -305,7 +321,7 @@
           inp.classList.add(ok1(st.vals[i], b.answers[i]) ? 'ok' : 'no');
         });
       },
-      fix: function () { return 'الجواب: ' + b.answers.join(' · '); }
+      fix: function () { return (FR() ? 'Réponse : ' : 'الجواب: ') + b.answers.join(' · '); }
     };
     var numericFill = inputs.length && !(b.bank && b.bank.length) &&
       b.answers.every(function (a) { return /^[\d.,\u0660-\u0669]+$/.test(String(a).trim()); });
@@ -354,7 +370,7 @@
           else if (c.dataset.value === st.value) c.classList.add('no');
         });
       },
-      fix: function () { return st.value === b.answer ? '' : 'الجواب: ' + b.answer; }
+      fix: function () { return st.value === b.answer ? '' : (FR() ? 'Réponse : ' : 'الجواب: ') + b.answer; }
     };
   };
 
@@ -428,7 +444,7 @@
             s.classList.add(st.vals[i] === pairs[i][1] ? 'ok' : 'no');
           });
         },
-        fix: function () { return 'الأجوبة: ' + pairs.map(function (p) { return p[0] + ' ← ' + p[1]; }).join(' · '); }
+        fix: function () { return (FR() ? 'Réponses : ' : 'الأجوبة: ') + pairs.map(function (p) { return p[0] + ' ← ' + p[1]; }).join(' · '); }
       };
     }
     var optOrder = R.shuffledNotSorted(opts.length, (b.id || 'match') + ':rows');
@@ -476,7 +492,7 @@
           if (!ok) s.value = pairs[i][1];
         });
       },
-      fix: function () { return 'الأجوبة: ' + pairs.map(function (p) { return p[0] + ' ← ' + p[1]; }).join(' · '); }
+      fix: function () { return (FR() ? 'Réponses : ' : 'الأجوبة: ') + pairs.map(function (p) { return p[0] + ' ← ' + p[1]; }).join(' · '); }
     };
   };
 
@@ -619,7 +635,7 @@
     grid.appendChild(rightCol);
     wrap.appendChild(grid);
     wrap.appendChild(svg);
-    wrap.appendChild(el('div', 'pair-note', 'المس عنصرا من العمود الأول ثم العنصر المقابل له؛ يرسم التطبيق السهم بينهما.'));
+    wrap.appendChild(el('div', 'pair-note', FR() ? 'Touche un élément de la première colonne, puis son correspondant : l\'application trace la flèche.' : 'المس عنصرا من العمود الأول ثم العنصر المقابل له؛ يرسم التطبيق السهم بينهما.'));
     paint();
     R.onResize(wrap, drawArrows);
     requestAnimationFrame(drawArrows);
@@ -649,7 +665,7 @@
         drawArrows();
       },
       fix: function () {
-        return 'الأجوبة: ' + b.answer.map(function (j, i) { return (i + 1) + ' ← ' + (j + 1); }).join(' · ');
+        return (FR() ? 'Réponses : ' : 'الأجوبة: ') + b.answer.map(function (j, i) { return (i + 1) + ' ← ' + (j + 1); }).join(' · ');
       }
     };
   };
@@ -692,8 +708,9 @@
         credit: function () {
           var good = 0;
           b.items.forEach(function (it, i) {
-            /* une phrase qu'on n'a pas ouverte ne rapporte rien */
-            if (st.items[i] == null) return;
+            /* une phrase qu'on n'a pas ouverte ne rapporte rien, sauf dans les
+               exercices « je coche les phrases » où ne pas cocher est une réponse */
+            if (st.items[i] == null && !b.emptyIsFalse) return;
             if (!!st.items[i] === want(i)) good++;
           });
           return good / b.items.length;
@@ -709,7 +726,7 @@
         },
         fix: function () {
           var bad = rows.filter(function (r) { return !!st.items[r.i] !== want(r.i); }).length;
-          return bad ? 'راجع العبارات المعلَّمة' : '';
+          return bad ? (FR() ? 'Revois les phrases cochées' : 'راجع العبارات المعلَّمة') : '';
         }
       };
     }
@@ -736,7 +753,7 @@
       },
       fix: function () {
         var ok = (st.checked ? 1 : 0) === (b.answer ? 1 : 0);
-        return ok ? '' : (b.answer ? 'يجب تعليم العبارة ✔' : 'العبارة غير صحيحة، لا تُعلَّم');
+        return ok ? '' : (FR() ? (b.answer ? 'Cette phrase doit être cochée ✔' : 'Phrase fausse : ne pas cocher') : (b.answer ? 'يجب تعليم العبارة ✔' : 'العبارة غير صحيحة، لا تُعلَّم'));
       }
     };
   };
