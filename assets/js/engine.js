@@ -42,7 +42,8 @@
     user: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="8.4" r="3.7" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4.8 20c.6-3.6 3.6-5.7 7.2-5.7s6.6 2.1 7.2 5.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     mail: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5.6" width="18" height="12.8" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.2 7.6 11.1 12.7a1.5 1.5 0 0 0 1.8 0l6.9-5.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
     telegram: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.7"/><g transform="translate(12 12) scale(.56) translate(-12 -12)"><path d="M21.6 3.1 2.9 10.4a.7.7 0 0 0 .05 1.32l4.9 1.75 1.75 4.9a.7.7 0 0 0 1.32.05L21.6 3.1Z" fill="currentColor"/><path d="M21.6 3.1 8.4 13.5l.85 3.4" fill="none" stroke="var(--card)" stroke-width="1.2" stroke-linecap="round"/></g></svg>',
-    github: '<svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13.7 21v-8h2.6l.4-3h-3V8.3c0-.9.3-1.5 1.6-1.5h1.5V4.1c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4V10H8.4v3h2.4v8Z" fill="currentColor"/></svg>',
+    facebookGroup: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9.4" cy="10.1" r="2.1" fill="currentColor"/><circle cx="14.9" cy="10.5" r="1.7" fill="currentColor"/><path d="M5.9 16.7c.4-2 1.9-3.1 3.6-3.1s3.2 1.1 3.6 3.1Z" fill="currentColor"/><path d="M13.3 16.7c.3-1.6 1.5-2.5 2.9-2.5 1.4 0 2.5.9 2.8 2.5Z" fill="currentColor"/></svg>',
     update: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M19.6 14.4A8.2 8.2 0 1 1 19.4 8.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.6 3.6v5.6h-5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     android: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 5.2c-3.9 0-7 2.6-7 5.8v6.4a1.4 1.4 0 0 0 1.4 1.4h11.2a1.4 1.4 0 0 0 1.4-1.4V11c0-3.2-3.1-5.8-7-5.8Zm-3.1 3.6a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm6.2 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"/><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8.4 4.6 6.6 2.4M15.6 4.6l1.8-2.2"/></g></svg>',
     star: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.4l2.65 5.4 5.95.86-4.3 4.2 1.02 5.94L12 17l-5.32 2.8L7.7 13.86 3.4 9.66l5.95-.86Z" fill="currentColor"/></svg>',
@@ -265,7 +266,7 @@
       if (st) st.textContent = 'كاينة نسخة جديدة ' + (d.versionName || '');
       if (dot) dot.style.display = 'block';
       updateAsk('كاينة نسخة جديدة ' + (d.versionName || '') + '. تحميلها دابا؟', [
-        { label: 'تحميل النسخة الجديدة', primary: true, onclick: function () { try { R.openUrl(d.apk); } catch (e) { } } },
+        { label: 'تحميل', primary: true, onclick: function () { try { R.openUrl(d.apk); } catch (e) { } } },
         { label: 'من بعد' }
       ]);
       return;
@@ -280,7 +281,7 @@
   /* ---------- menu lateral (drawer) ----------
      Une seule feuille, en CSS inline, pour le site et l'application.      */
   var SITE_URL = 'https://rahsouf33-arch.github.io/raida/';
-  var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida-v2.11.15.apk';
+  var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida.apk';
   var TG_URL = 'https://t.me/raidamaroc';
   var MAIL_TO = 'mailto:rahsouf33@gmail.com';
   var REPO_URL = 'https://github.com/rahsouf33-arch/raida';
@@ -492,10 +493,10 @@
       var txt = ta.value.trim();
       if (txt) lines.push('الرأي: ' + txt);
       if (window.RaidaVersion) { try { lines.push('(النسخة ' + window.RaidaVersion.versionName() + ')'); } catch (e) { } }
-      var body = lines.join('\n');
-      /* pas de secret dans l'app : le bouton ouvre Telegram avec le message
-         deja ecrit, l'utilisateur n'a plus qu'a appuyer sur envoyer */
-      open('https://t.me/Riadamaroc_bot?text=' + encodeURIComponent(body));
+      var url = 'mailto:rahsouf33@gmail.com?subject=' +
+        encodeURIComponent('رَائِدَة — تقييم ' + chosen + ' من 5') +
+        '&body=' + encodeURIComponent(lines.join('\n'));
+      open(url);
       thanks();
     };
     tg.onclick = function () { open(TG_URL); thanks(); };
@@ -620,10 +621,6 @@
     body.appendChild(dwRow({ icon: 'web', label: 'نسخة الويب', onclick: function () {
       if (window.RaidaVersion && window.RaidaVersion.openUrl) { try { window.RaidaVersion.openUrl(SITE_URL); return; } catch (e) { } }
       window.open(SITE_URL, '_blank');
-    } }));
-    body.appendChild(dwRow({ icon: 'github', label: 'GitHub', onclick: function () {
-      if (window.RaidaVersion && window.RaidaVersion.openUrl) { try { window.RaidaVersion.openUrl(REPO_URL); return; } catch (e) { } }
-      window.open(REPO_URL, '_blank');
     } }));
 
     body.appendChild(dwSection('إعدادات'));
@@ -951,42 +948,28 @@
     var appBox = el('div', 'home-contact');
     appBox.appendChild(el('div', 'hc-title', 'التَّطْبِيق'));
     var dlApk = el('a', 'hc-link', '\u2b07\ufe0f تَحْمِيلُ التَّطْبِيق');
-    dlApk.href = APK_URL;
+    dlApk.href = 'https://rahsouf33-arch.github.io/raida/raida.apk';
     appBox.appendChild(dlApk);
     var goSite = el('a', 'hc-link', '\u279c التَّوَجُّهُ إِلَى الْمَوْقِع');
     goSite.href = 'https://rahsouf33-arch.github.io/raida/';
     appBox.appendChild(goSite);
     app.appendChild(appBox);
-
-    /* galerie : captures de l'application */
-    var SHOTS = [
-      { src: 'img/shots/s1.jpg', t: '\u0627\u0644\u0634\u0651\u0627\u0634\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629' },
-      { src: 'img/shots/s2.jpg', t: '\u0645\u0644\u062e\u0635 \u0648\u0646\u0645\u0627\u0630\u062c \u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629' },
-      { src: 'img/shots/s3.jpg', t: '\u0645\u0644\u062e\u0635 \u0648\u0646\u0645\u0627\u0630\u062c \u0627\u0644\u0646\u0634\u0627\u0637 \u0627\u0644\u0639\u0644\u0645\u064a' },
-      { src: 'img/shots/s4.jpg', t: '\u0646\u0645\u0648\u0630\u062c \u0627\u0645\u062a\u062d\u0627\u0646' },
-      { src: 'img/shots/s5.jpg', t: '\u0646\u0645\u0648\u0630\u062c \u0639\u0644\u0645\u064a' }
-    ];
-    var gal = el('div', 'home-contact');
-    gal.appendChild(el('div', 'hc-title', '\u0635\u064f\u0648\u064e\u0631\u064c \u0645\u0650\u0646\u064e \u0627\u0644\u062a\u0651\u064e\u0637\u0652\u0628\u0650\u064a\u0642'));
-    var strip = el('div');
-    strip.style.cssText = 'display:flex;gap:10px;align-items:flex-start;overflow-x:auto;overflow-y:hidden;padding:6px 2px 12px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
-    SHOTS.forEach(function (sh) {
-      var a = el('a');
-      a.href = sh.src;
-      a.style.cssText = 'flex:0 0 auto;width:150px;scroll-snap-align:start;text-decoration:none;color:inherit;display:block';
-      var im = el('img');
-      im.src = sh.src;
-      im.alt = sh.t;
-      im.loading = 'lazy';
-      im.style.cssText = 'width:150px;height:270px;object-fit:cover;object-position:top center;border-radius:10px;border:1px solid rgba(18,58,94,.18);display:block;box-shadow:0 2px 8px rgba(0,0,0,.08)';
-      a.appendChild(im);
-      var cap = el('div', null, sh.t);
-      cap.style.cssText = 'font-size:.72rem;text-align:center;margin-top:6px;color:var(--muted);line-height:1.35;height:2.7em;overflow:hidden';
-      a.appendChild(cap);
-      strip.appendChild(a);
-    });
-    gal.appendChild(strip);
-    app.appendChild(gal);
+    /* bloc «تابعنا» : صفحة فيسبوك وغروب فيسبوك */
+    var FOLLOW_PAGE = 'https://www.facebook.com/share/1AYC5WKdX4/';
+    var FOLLOW_GROUP = 'https://www.facebook.com/share/g/1KNFk99Que/';
+    var follow = el('div', 'home-contact');
+    follow.appendChild(el('div', 'hc-title', 'تابعنا'));
+    var followRow = el('div', 'home-follow');
+    var fbPage = el('a', 'hc-link');
+    fbPage.href = FOLLOW_PAGE;
+    fbPage.innerHTML = ICONS.facebook + '<span>صفحة فيسبوك</span>';
+    followRow.appendChild(fbPage);
+    var fbGroup = el('a', 'hc-link');
+    fbGroup.href = FOLLOW_GROUP;
+    fbGroup.innerHTML = ICONS.facebookGroup + '<span>غروب فيسبوك</span>';
+    followRow.appendChild(fbGroup);
+    follow.appendChild(followRow);
+    app.appendChild(follow);
 
     var foot = el('div', 'center muted');
     foot.style.margin = '18px 0 6px';
