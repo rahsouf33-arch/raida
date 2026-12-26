@@ -536,7 +536,29 @@
       }
     }
 
-    (b.left || []).forEach(function (t, i) {
+    if (b.scene) {
+      /* une seule image d'objets numerotes : le numero se touche, puis le mot */
+      var sc = el('div', 'link-scene');
+      var sw = el('div', 'link-scene-wrap');
+      var sim = el('img', 'link-scene-img');
+      sim.src = b.scene; sim.alt = '';
+      sw.appendChild(sim);
+      sc.appendChild(sw);
+      (b.left || []).forEach(function (t, i) {
+        var btn = el('button', 'lnum', String(t));
+        btn.type = 'button';
+        btn.style.left = (12.5 + i * 25) + '%';
+        btn.onclick = function () {
+          if (st.locked) return;
+          st.sel = st.sel === i ? null : i;
+          paint();
+        };
+        btn.dataset.orig = String(i);
+        lefts.push(btn);
+        sw.appendChild(btn);
+      });
+      leftCol.appendChild(sc);
+    } else (b.left || []).forEach(function (t, i) {
       var btn = el('button', 'link-btn');
       btn.type = 'button';
       fill(btn, t, b.leftImg && b.leftImg[i]);
@@ -563,7 +585,9 @@
         if (st.locked || st.sel == null) return;
         /* comme la page d'origine : deux éléments peuvent viser la même case
            (les exercices du labo ont parfois deux réponses identiques) */
-        st.map[st.sel] = j;
+        /* le meme mot touche deux fois efface la fleche : on peut se tromper */
+        if (st.map[st.sel] === j) delete st.map[st.sel];
+        else st.map[st.sel] = j;
         st.sel = null;
         paint();
         onChange();
@@ -606,15 +630,28 @@
         var B = rights[j] && rights[j].getBoundingClientRect();
         if (!A || !B) return;
         var rightFirst = A.left > B.left;
-        var x1 = (rightFirst ? A.left : A.right) - box.left;
-        var x2 = (rightFirst ? B.right : B.left) - box.left;
-        var y1 = A.top + A.height / 2 - box.top;
-        var y2 = B.top + B.height / 2 - box.top;
+        var x1, x2, y1, y2, mx, d;
+        if (b.scene) {
+          /* numeros sous l'image : la fleche part sous le numero et passe
+             sous la rangee de numeros pour ne jamais la barrer */
+          x1 = A.left + A.width / 2 - box.left;
+          y1 = A.bottom + 3 - box.top;
+          x2 = (rightFirst ? B.right : B.left) - box.left;
+          y2 = B.top + B.height / 2 - box.top;
+          mx = (x1 + x2) / 2;
+          d = 'M' + x1 + ' ' + y1 + ' C' + mx + ' ' + (y1 + 22) + ' ' + (x2 - 26) + ' ' + y2 + ' ' + x2 + ' ' + y2;
+        } else {
+          x1 = (rightFirst ? A.left : A.right) - box.left;
+          x2 = (rightFirst ? B.right : B.left) - box.left;
+          y1 = A.top + A.height / 2 - box.top;
+          y2 = B.top + B.height / 2 - box.top;
+          mx = (x1 + x2) / 2;
+          d = 'M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2;
+        }
         var good = st.marked ? (b.answer[i] === j) : null;
         var col = st.marked ? (good ? '#1e9e5a' : '#d6455d') : 'currentColor';
         var path = document.createElementNS(NS, 'path');
-        var mx = (x1 + x2) / 2;
-        path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2);
+        path.setAttribute('d', d);
         path.setAttribute('fill', 'none');
         path.setAttribute('stroke', col);
         path.setAttribute('stroke-width', '3');
@@ -665,7 +702,11 @@
         drawArrows();
       },
       fix: function () {
-        return (FR() ? 'Réponses : ' : 'الأجوبة: ') + b.answer.map(function (j, i) { return (i + 1) + ' ← ' + (j + 1); }).join(' · ');
+        /* le corrige nomme le mot, pas l'indice de la colonne */
+        return (FR() ? 'Réponses : ' : 'الأجوبة: ') + b.answer.map(function (j, i) {
+          var w = (b.right && b.right[j]) || (j + 1);
+          return b.scene ? ((i + 1) + ' — ' + w) : (b.right ? (b.left[i] + ' — ' + w) : ((i + 1) + ' — ' + w));
+        }).join(' · ');
       }
     };
   };

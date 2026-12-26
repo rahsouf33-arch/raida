@@ -236,7 +236,7 @@
           s.classList.add(st.vals[i] === b.items[i].answer ? 'ok' : 'no');
         });
       },
-      fix: function () { return 'الأجوبة: ' + b.items.map(function (it) { return it.answer; }).join(' · '); }
+      fix: function () { return (FR() ? 'Réponses : ' : 'الأجوبة: ') + b.items.map(function (it) { return it.answer; }).join(' · '); }
     };
   };
 

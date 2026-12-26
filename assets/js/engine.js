@@ -1327,7 +1327,8 @@
       /* un enonce propre (consigne francaise du type d'exercice) passe devant */
       if (b.say) return one(b.say);
       if (t === 'select' && (b.options || []).length && /\{\d*\}|_{2,}/.test(b.prompt || '')) {
-        return one(String(b.prompt).replace(/\{\d*\}|_{2,}/g, '(' + b.options.join(' / ') + ')'));
+        /* la phrase garde son trou : les choix viennent s'y loger (voir plus bas) */
+        return one(b.prompt);
       }
       if (t === 'fill' && /\{\d*\}|_{2,}/.test(b.prompt || '')) return one(b.prompt);
       if (t === 'cloze' && (b.items || []).length) {
@@ -1338,12 +1339,17 @@
       }
       if (t === 'colorie' && b.say) return one(b.say);
       if (t === 'link' && (b.right || []).length) {
-        return b.right.map(function (w) { return one(w); }).filter(Boolean).join(' · ');
+        /* les mots ne se repetent pas sur la ligne du haut : elle pose la question */
+        if (b.scene) return 'Relie chaque numéro au mot qui convient.';
+        return 'Relie chaque mot à son image.';
       }
       if (t === 'check' && (b.items || []).length) {
-        return b.items.map(function (it) { return one(it.text); }).filter(Boolean).join(' · ');
+        /* la ligne du haut pose la question ; les phrases ne s'y répètent pas */
+        return b.img ? 'Quelles phrases correspondent à l’image ?'
+                     : 'Quelles phrases sont correctes ?';
       }
       if (t === 'order' && (b.items || []).length) {
+        if (b.syll) return 'Range les syllabes pour former un mot.';
         return 'Range les mots pour former une phrase.';
       }
       return '';
@@ -1502,6 +1508,25 @@
         card.appendChild(qbody);
         var inst = renderBlock(b, card);
         qbody.appendChild(inst.el);
+        /* francais : les choix se posent dans la phrase, a la place du trou */
+        if (fr0 && b.t === 'select' && /\{\d*\}|_{2,}/.test(b.prompt || '')) {
+          var optRow = inst.el.querySelector('.opt-chips') || inst.el.querySelector('.opts');
+          var instrBox = qh.querySelector('.q-instr-in');
+          if (optRow && instrBox) {
+            var parts = String(b.prompt).split(/\{\d*\}|_{2,}/);
+            instrBox.textContent = '';
+            if (parts[0]) instrBox.appendChild(document.createTextNode(parts[0]));
+            optRow.classList.add('chips-inline');
+            instrBox.appendChild(optRow);
+            if (parts[1]) instrBox.appendChild(document.createTextNode(parts[1]));
+            var lb0 = inst.el.querySelector('.lbl');
+            if (lb0) lb0.style.display = 'none';
+            if (!inst.el.querySelector('img, .choice-pic, .pic')) {
+              inst.el.style.display = 'none';
+              card.classList.add('q-card-solo');
+            }
+          }
+        }
         /* francais : l'item est deja sur la ligne du haut, le corps ne le repete pas */
         if (fr0 && frItem && b.t === 'select') {
           var bl = inst.el.querySelector('.lbl');
