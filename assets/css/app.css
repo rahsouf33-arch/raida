@@ -1147,6 +1147,11 @@ body.a4-mode .top{display:none !important}
 .home-contact .hc-nature{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);
   color:var(--muted);font-size:.82rem;line-height:1.6}
 .home-contact .hc-src{word-break:break-all}
+.home-contact .home-follow{display:flex;gap:10px;margin:10px 0 2px}
+.home-contact .home-follow .hc-link{flex:1;display:inline-flex;align-items:center;justify-content:center;
+  gap:7px;margin:0;padding:9px 6px;border:2px solid var(--line);border-radius:14px;
+  background:var(--bg-tint);font-size:.92rem;word-break:normal;line-height:1.2}
+.home-contact .home-follow .hc-link svg{flex:none;color:var(--gold)}
 
 /* classement en tableau (type table) */
 .tbl-wrap{margin:2px 0}
@@ -1175,18 +1180,3 @@ body.a4-mode .top{display:none !important}
 /* --- carte du livre : largeur pleine, jamais plus haute qu'un ecran --- */
 #app .q-img-full.card{width:auto;max-width:100%;max-height:62vh;margin:0 auto;object-fit:contain}
 .a4-img img.card{max-height:185mm;width:auto;max-width:100%;margin:0 auto}
-
-/* ---------- Arabic type: heavier, wider, larger ----------
-   The file is Noto Naskh Arabic Bold; it is registered as the 400 face so the
-   bold cut is used for every Arabic glyph, while Latin text (French subject,
-   numbers, chrome) keeps its own font and weight. Arabic only: unicode-range. */
-@font-face{
-  font-family:'RaidaNaskhBold';
-  src:url('../fonts/NotoNaskhArabic-Bold.ttf') format('truetype');
-  font-weight:400 900;
-  font-display:swap;
-  unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200D,U+061F,U+060C;
-}
-body{font-family:'RaidaNaskhBold',"Noto Naskh Arabic","Segoe UI",Tahoma,"Traditional Arabic",Arial,sans-serif}
-.q-prompt[dir="rtl"]{font-size:1.16rem;line-height:1.9}
-.row[dir="rtl"] .lbl{font-size:1.08rem;line-height:1.8}
