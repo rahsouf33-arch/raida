@@ -280,7 +280,7 @@
   /* ---------- menu lateral (drawer) ----------
      Une seule feuille, en CSS inline, pour le site et l'application.      */
   var SITE_URL = 'https://rahsouf33-arch.github.io/raida/';
-  var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida-v2.11.13.apk';
+  var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida-v2.11.14.apk';
   var TG_URL = 'https://t.me/raidamaroc';
   var MAIL_TO = 'mailto:rahsouf33@gmail.com';
   var REPO_URL = 'https://github.com/rahsouf33-arch/raida';
@@ -957,6 +957,36 @@
     goSite.href = 'https://rahsouf33-arch.github.io/raida/';
     appBox.appendChild(goSite);
     app.appendChild(appBox);
+
+    /* galerie : captures de l'application */
+    var SHOTS = [
+      { src: 'img/shots/s1.jpg', t: '\u0627\u0644\u0634\u0651\u0627\u0634\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629' },
+      { src: 'img/shots/s2.jpg', t: '\u0645\u0644\u062e\u0635 \u0648\u0646\u0645\u0627\u0630\u062c \u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629' },
+      { src: 'img/shots/s3.jpg', t: '\u0645\u0644\u062e\u0635 \u0648\u0646\u0645\u0627\u0630\u062c \u0627\u0644\u0646\u0634\u0627\u0637 \u0627\u0644\u0639\u0644\u0645\u064a' },
+      { src: 'img/shots/s4.jpg', t: '\u0646\u0645\u0648\u0630\u062c \u0627\u0645\u062a\u062d\u0627\u0646' },
+      { src: 'img/shots/s5.jpg', t: '\u0646\u0645\u0648\u0630\u062c \u0639\u0644\u0645\u064a' }
+    ];
+    var gal = el('div', 'home-contact');
+    gal.appendChild(el('div', 'hc-title', '\u0635\u064f\u0648\u064e\u0631\u064c \u0645\u0650\u0646\u064e \u0627\u0644\u062a\u0651\u064e\u0637\u0652\u0628\u0650\u064a\u0642'));
+    var strip = el('div');
+    strip.style.cssText = 'display:flex;gap:10px;align-items:flex-start;overflow-x:auto;overflow-y:hidden;padding:6px 2px 12px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
+    SHOTS.forEach(function (sh) {
+      var a = el('a');
+      a.href = sh.src;
+      a.style.cssText = 'flex:0 0 auto;width:150px;scroll-snap-align:start;text-decoration:none;color:inherit;display:block';
+      var im = el('img');
+      im.src = sh.src;
+      im.alt = sh.t;
+      im.loading = 'lazy';
+      im.style.cssText = 'width:150px;height:270px;object-fit:cover;object-position:top center;border-radius:10px;border:1px solid rgba(18,58,94,.18);display:block;box-shadow:0 2px 8px rgba(0,0,0,.08)';
+      a.appendChild(im);
+      var cap = el('div', null, sh.t);
+      cap.style.cssText = 'font-size:.72rem;text-align:center;margin-top:6px;color:var(--muted);line-height:1.35;height:2.7em;overflow:hidden';
+      a.appendChild(cap);
+      strip.appendChild(a);
+    });
+    gal.appendChild(strip);
+    app.appendChild(gal);
 
     var foot = el('div', 'center muted');
     foot.style.margin = '18px 0 6px';
