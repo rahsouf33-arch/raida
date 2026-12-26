@@ -280,7 +280,7 @@
   /* ---------- menu lateral (drawer) ----------
      Une seule feuille, en CSS inline, pour le site et l'application.      */
   var SITE_URL = 'https://rahsouf33-arch.github.io/raida/';
-  var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida-v2.11.14.apk';
+  var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida-v2.11.15.apk';
   var TG_URL = 'https://t.me/raidamaroc';
   var MAIL_TO = 'mailto:rahsouf33@gmail.com';
   var REPO_URL = 'https://github.com/rahsouf33-arch/raida';
