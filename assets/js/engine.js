@@ -1324,6 +1324,8 @@
         return String(t == null ? '' : t).replace(/\{\d*\}|_{2,}/g, GAP).replace(/\s+/g, ' ').trim();
       };
       var t = b.t;
+      /* un enonce propre (consigne francaise du type d'exercice) passe devant */
+      if (b.say) return one(b.say);
       if (t === 'select' && (b.options || []).length && /\{\d*\}|_{2,}/.test(b.prompt || '')) {
         return one(String(b.prompt).replace(/\{\d*\}|_{2,}/g, '(' + b.options.join(' / ') + ')'));
       }
@@ -1332,7 +1334,7 @@
         return b.items.map(function (it) { return one([it.before || '', GAP, it.after || ''].join(' ')); }).join(' · ');
       }
       if (t === 'match' && (b.pairs || []).length) {
-        return b.pairs.map(function (p) { return one(p[0]); }).filter(Boolean).join(' · ');
+        return 'Relie chaque sujet à la forme qui convient.';
       }
       if (t === 'colorie' && b.say) return one(b.say);
       if (t === 'link' && (b.right || []).length) {
@@ -1341,13 +1343,8 @@
       if (t === 'check' && (b.items || []).length) {
         return b.items.map(function (it) { return one(it.text); }).filter(Boolean).join(' · ');
       }
-      if (t === 'order' && (b.items || []).length && !(b.images || []).length) {
-        var R = window.RAIDA_TYPES;
-        var idx = (R && R.shuffledNotSorted)
-          ? R.shuffledNotSorted(b.items.length, b.id || 'order')
-          : b.items.map(function (_, i) { return i; });
-        var words = idx.map(function (i) { return one(b.items[i]); }).filter(Boolean);
-        if (words.length) return words.join(' ');
+      if (t === 'order' && (b.items || []).length) {
+        return 'Range les mots pour former une phrase.';
       }
       return '';
     }
@@ -1981,6 +1978,81 @@
       (b.items || []).forEach(function (it) {
         box.appendChild(a4opt('', (typeof it === 'string') ? it : (it && (it.text || it.t) || '')));
       });
+      return box;
+    }
+    /* les blocs de lecon (maths) : la question, la figure, la place pour repondre */
+    if (/^sheet-/.test(t)) {
+      if (t === 'sheet-sum') {
+        box.className = 'a4-note';
+        if (b.q) box.appendChild(a4el('div', 'a4-q', b.q));
+        if (b.svg) box.appendChild(a4svg(b.svg, 'a4-fig', 58));
+        (b.lines || []).forEach(function (x) { box.appendChild(a4el('div', null, x)); });
+        return box;
+      }
+      if (t === 'sheet-col') {
+        box.appendChild(a4stem(String(b.a) + ' ' + (b.op === '-' ? '\u2212' : '+') + ' ' + b.b + ' =', b));
+        box.appendChild(a4lines(1));
+        return box;
+      }
+      if (t === 'sheet-fill') {
+        if (b.q) box.appendChild(a4stem(b.q, b));
+        if (b.svg) box.appendChild(a4svg(b.svg, 'a4-fig', 52));
+        String(b.prompt || '').split('\n').forEach(function (line) {
+          var row = a4el('div', 'a4-cloze');
+          var parts = line.split(/_{2,}/);
+          parts.forEach(function (pp, i) {
+            if (pp) row.appendChild(a4el('span', null, pp));
+            if (i < parts.length - 1) row.appendChild(a4blank(22));
+          });
+          box.appendChild(row);
+        });
+        return box;
+      }
+      if (t === 'sheet-seq') {
+        if (b.q) box.appendChild(a4stem(b.q, b));
+        (b.rows || []).forEach(function (r) {
+          var row = a4el('div', 'a4-cloze');
+          (r.seq || []).forEach(function (v) {
+            if (v == null) row.appendChild(a4blank(18));
+            else row.appendChild(a4el('span', null, String(v)));
+          });
+          box.appendChild(row);
+        });
+        return box;
+      }
+      if (t === 'sheet-tab4') {
+        if (b.q) box.appendChild(a4stem(b.q, b));
+        var tiles = a4el('div', 'a4-tiles');
+        for (var i4 = 1; i4 <= b.upto; i4++) {
+          tiles.appendChild(a4el('span', 'a4-tile', b.n + ' × ' + i4 + ' =' + (b.given.indexOf(i4) >= 0 ? ' ' + (b.n * i4) : ' ....')));
+        }
+        box.appendChild(tiles);
+        return box;
+      }
+      if (t === 'sheet-multiples') {
+        if (b.q) box.appendChild(a4stem(b.q, b));
+        var mt = a4el('div', 'a4-tiles');
+        (b.nums || []).forEach(function (v) { mt.appendChild(a4el('span', 'a4-tile', String(v))); });
+        box.appendChild(mt);
+        return box;
+      }
+      if (t === 'sheet-yn') {
+        if (b.q) box.appendChild(a4stem(b.q, b));
+        (b.rows || []).forEach(function (r) { box.appendChild(a4opt('', r.lab)); });
+        return box;
+      }
+      if (t === 'sheet-tab') {
+        if (b.q) box.appendChild(a4stem(b.q, b));
+        var gt = a4el('div', 'a4-tiles');
+        (b.rows || []).forEach(function (r) {
+          (b.cols || []).forEach(function (c) { gt.appendChild(a4el('span', 'a4-tile', r + ' × ' + c + ' =')); });
+        });
+        box.appendChild(gt);
+        return box;
+      }
+      if (b.q) box.appendChild(a4stem(b.q, b));
+      if (b.svg) box.appendChild(a4svg(b.svg, 'a4-fig', 55));
+      box.appendChild(a4lines(1));
       return box;
     }
     if (t === 'cloze') {

@@ -417,6 +417,286 @@
       };
     };
   }
+  /* ---------------- the seven kinds that had no handler ---------------- */
+  function head(b, host) { if (b.q) host.appendChild(el('div', 'qt', b.q)); }
+  function badge(host, ok, right) {
+    host.appendChild(el('span', 'badge ' + (ok ? 'ok' : 'no'), ok ? '✓ صحيح' : '✗ خطأ'));
+    if (!ok && right) host.appendChild(el('div', 'fix', right));
+  }
+  function box(host, css) { var d = el('div'); d.style.cssText = css; host.appendChild(d); return d; }
+  function tapChip(txt, onTap) {
+    var t = el('button', null, txt); t.type = 'button';
+    t.style.cssText = 'min-width:50px;height:46px;padding:0 10px;border:2px solid #c9bda6;border-radius:12px;' +
+      'background:#fff;font:inherit;font-weight:800;font-size:1.05rem;color:#20180f;cursor:pointer';
+    t.onclick = onTap;
+    return t;
+  }
+  function paint(t, on) {
+    t.style.background = on ? '#7a4a1f' : '#fff';
+    t.style.color = on ? '#fff' : '#20180f';
+    t.classList.toggle('on', !!on);
+  }
+  function sameSet(a, b2) {
+    if (a.length !== b2.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b2[i]) return false;
+    return true;
+  }
+
+  /* les multiples : je touche les nombres */
+  function typeMultiples(b, st, onChange) {
+    var host = el('div', 'sh'); head(b, host);
+    var wrap = box(host, 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0');
+    var sel = {}, lock = false, chips = [];
+    b.nums.forEach(function (v) {
+      var t = tapChip(String(v), function () {
+        if (lock) return;
+        if (sel[v]) { delete sel[v]; paint(t, false); } else { sel[v] = 1; paint(t, true); }
+        onChange();
+      });
+      t.dataset.v = v; chips.push({ t: t, v: v }); wrap.appendChild(t);
+    });
+    function credit() {
+      var got = Object.keys(sel).map(Number).sort(function (x, y) { return x - y; });
+      return sameSet(got, b.target.slice().sort(function (x, y) { return x - y; })) ? 1 : 0;
+    }
+    return { el: host, credit: credit, answered: function () { return Object.keys(sel).length > 0; },
+      mark: function () {
+        lock = true;
+        chips.forEach(function (c) { c.t.disabled = true; paint(c.t, b.target.indexOf(c.v) >= 0); });
+        badge(host, credit() >= 1, 'الصَّوَابُ: ' + b.target.join(' · '));
+      }, fix: function () { return ''; } };
+  }
+
+  /* les suites : je complete les nombres manquants */
+  function typeSeq(b, st, onChange) {
+    var host = el('div', 'sh'); head(b, host);
+    var ins = [], want = [], lock = false;
+    b.rows.forEach(function (r) {
+      var row = box(host, 'display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;' +
+        'margin:8px 0;font-weight:800;font-size:1.1rem');
+      var k = 0;
+      r.seq.forEach(function (v) {
+        if (v == null) {
+          var i = input(ins.length, 62);
+          i.oninput = onChange;
+          ins.push(i); want.push(r.ans[k++]); row.appendChild(i);
+        } else row.appendChild(el('span', null, String(v)));
+      });
+    });
+    function credit() {
+      if (!ins.length) return 0;
+      var g = 0;
+      ins.forEach(function (i, k) { if (num(i.value) === num(want[k])) g++; });
+      return g / ins.length;
+    }
+    return { el: host, credit: credit, answered: function () { return ins.some(function (i) { return i.value !== ''; }); },
+      mark: function () {
+        lock = true;
+        ins.forEach(function (i, k) {
+          i.disabled = true;
+          if (num(i.value) !== num(want[k])) { i.classList.add('no'); i.value = want[k]; } else i.classList.add('ok');
+        });
+        badge(host, credit() >= 1, 'الصَّوَابُ: ' + want.join(' · '));
+      }, fix: function () { return ''; } };
+  }
+
+  /* la table de multiplication : une ligne par nombre */
+  function typeTab4(b, st, onChange) {
+    var host = el('div', 'sh'); head(b, host);
+    var g = box(host, 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:10px auto;max-width:420px');
+    var ins = [], want = [], lock = false;
+    for (var i = 1; i <= b.upto; i++) {
+      var row = box(g, 'display:flex;align-items:center;gap:8px;justify-content:flex-end;font-weight:800');
+      row.appendChild(el('span', null, b.n + ' × ' + i + ' ='));
+      if (b.given.indexOf(i) >= 0) { row.appendChild(el('span', null, String(b.n * i))); }
+      else {
+        var inp = input(ins.length, 58); inp.oninput = onChange;
+        ins.push(inp); want.push(b.n * i); row.appendChild(inp);
+      }
+    }
+    function credit() {
+      if (!ins.length) return 0;
+      var good = 0;
+      ins.forEach(function (x, k) { if (num(x.value) === num(want[k])) good++; });
+      return good / ins.length;
+    }
+    return { el: host, credit: credit, answered: function () { return ins.some(function (x) { return x.value !== ''; }); },
+      mark: function () {
+        lock = true;
+        ins.forEach(function (x, k) {
+          x.disabled = true;
+          if (num(x.value) !== num(want[k])) { x.classList.add('no'); x.value = want[k]; } else x.classList.add('ok');
+        });
+        badge(host, credit() >= 1, 'الصَّوَابُ: ' + want.join(' · '));
+      }, fix: function () { return ''; } };
+  }
+
+  /* la grille : je touche les cases pour trouver le جداء */
+  function typeSqgrid(b, st, onChange) {
+    var host = el('div', 'sh'); head(b, host);
+    var g = box(host, 'display:grid;grid-template-columns:repeat(' + b.cols + ',30px);gap:4px;justify-content:center;margin:10px 0');
+    var cells = [], on = {}, lock = false;
+    for (var r = 0; r < b.rows; r++) for (var c = 0; c < b.cols; c++) {
+      (function (idx) {
+        var t = el('button', 'sqc'); t.type = 'button'; t.dataset.i = idx;
+        t.style.cssText = 'width:30px;height:30px;border:1.5px solid #c9bda6;border-radius:6px;background:#fff;cursor:pointer';
+        t.onclick = function () {
+          if (lock) return;
+          if (on[idx]) { delete on[idx]; t.style.background = '#fff'; } else { on[idx] = 1; t.style.background = '#7a4a1f'; }
+          onChange();
+        };
+        cells.push(t); g.appendChild(t);
+      })(r * b.cols + c);
+    }
+    var row = box(host, 'display:flex;align-items:center;gap:8px;justify-content:center;font-weight:800;margin:6px 0');
+    row.appendChild(el('span', null, 'الْجِدَاءُ:'));
+    var prod = input(0, 72); prod.className = 'blank'; prod.oninput = onChange; row.appendChild(prod);
+    function credit() {
+      var n = Object.keys(on).length;
+      return (n === b.a * b.b && num(prod.value) === num(b.a * b.b)) ? 1 : 0;
+    }
+    return { el: host, credit: credit, answered: function () { return Object.keys(on).length > 0 || prod.value !== ''; },
+      mark: function () {
+        lock = true;
+        cells.forEach(function (t) { t.disabled = true; });
+        prod.disabled = true;
+        if (num(prod.value) !== num(b.a * b.b)) { prod.classList.add('no'); prod.value = b.a * b.b; } else prod.classList.add('ok');
+        badge(host, credit() >= 1, 'الصَّوَابُ: ' + b.a + ' × ' + b.b + ' = ' + (b.a * b.b));
+      }, fix: function () { return ''; } };
+  }
+
+  /* les fractions : je choisis le disque et je colorie */
+  function typeMatch2c(b, st, onChange) {
+    var host = el('div', 'sh'); head(b, host);
+    var NS = 'http://www.w3.org/2000/svg';
+    function disc(k, j, size) {
+      var s = document.createElementNS(NS, 'svg');
+      s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('width', size); s.setAttribute('height', size);
+      for (var i = 0; i < k; i++) {
+        var a0 = (i / k) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / k) * 2 * Math.PI - Math.PI / 2;
+        var p = document.createElementNS(NS, 'path');
+        var x0 = 50 + 46 * Math.cos(a0), y0 = 50 + 46 * Math.sin(a0);
+        var x1 = 50 + 46 * Math.cos(a1), y1 = 50 + 46 * Math.sin(a1);
+        var large = (a1 - a0) > Math.PI ? 1 : 0;
+        p.setAttribute('d', 'M50 50 L' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A46 46 0 ' + large + ' 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' Z');
+        p.setAttribute('fill', i < j ? '#7a4a1f' : '#fff');
+        p.setAttribute('stroke', '#7a4a1f'); p.setAttribute('stroke-width', '2');
+        s.appendChild(p);
+      }
+      return s;
+    }
+    var wrap = box(host, 'display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:10px 0');
+    var opts = [], pick = -1, lock = false;
+    b.options.forEach(function (o) {
+      var t = el('button', 'm2opt'); t.type = 'button';
+      t.style.cssText = 'padding:6px;border:2px solid #c9bda6;border-radius:14px;background:#fff;cursor:pointer';
+      t.appendChild(disc(o.k, o.j, 62));
+      t.onclick = function () {
+        if (lock) return;
+        pick = o; opts.forEach(function (x) { x.t.style.borderColor = '#c9bda6'; });
+        t.style.borderColor = '#7a4a1f';
+        onChange();
+      };
+      opts.push({ t: t, o: o }); wrap.appendChild(t);
+    });
+    var col = box(host, 'display:flex;gap:10px;align-items:center;justify-content:center;margin:6px 0');
+    col.appendChild(el('span', null, 'أُلَوِّنُ:'));
+    var box2 = el('div', 'm2col');
+    box2.style.cssText = 'display:flex;gap:2px';
+    var parts = [];
+    for (var i = 0; i < b.den; i++) {
+      (function (k) {
+        var p = el('button', null); p.type = 'button';
+        p.style.cssText = 'width:22px;height:34px;border:2px solid #7a4a1f;border-radius:5px;background:#fff;cursor:pointer';
+        p.onclick = function () {
+          if (lock) return;
+          p.dataset.on = p.dataset.on === '1' ? '' : '1';
+          p.style.background = p.dataset.on === '1' ? '#7a4a1f' : '#fff';
+          onChange();
+        };
+        parts.push(p); box2.appendChild(p);
+      })(i);
+    }
+    col.appendChild(box2);
+    function credit() {
+      var good = pick && pick.k === b.den && pick.j === b.num;
+      var n = parts.filter(function (p) { return p.dataset.on === '1'; }).length;
+      return (good && n === b.num) ? 1 : 0;
+    }
+    return { el: host, credit: credit, answered: function () { return pick !== null; },
+      mark: function () {
+        lock = true;
+        opts.forEach(function (x) {
+          x.t.disabled = true;
+          if (x.o.k === b.den && x.o.j === b.num) x.t.style.borderColor = '#2f8f4e';
+        });
+        parts.forEach(function (p, k) {
+          p.disabled = true;
+          p.style.background = k < b.num ? '#7a4a1f' : '#fff';
+        });
+        badge(host, credit() >= 1, 'الصَّوَابُ: ' + b.num + '/' + b.den);
+      }, fix: function () { return ''; } };
+  }
+
+  /* les angles droits sur le parcours */
+  function typeRangles(b, st, onChange) {
+    var host = el('div', 'sh'); head(b, host);
+    var wrap = box(host, 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0');
+    var marks = {}, lock = false, chips = [];
+    (b.turns || []).forEach(function (t, i) {
+      var lab = (b.lens && b.lens[i] != null) ? (b.lens[i] + '°') : ('∠' + (i + 1));
+      var c = tapChip(lab, function () {
+        if (lock) return;
+        if (marks[i]) { delete marks[i]; paint(c, false); } else { marks[i] = 1; paint(c, true); }
+        onChange();
+      });
+      chips.push({ c: c, i: i }); wrap.appendChild(c);
+    });
+    function want() { var w = []; (b.turns || []).forEach(function (t, i) { if (Math.abs(Math.abs(t) - 90) < 0.01) w.push(i); }); return w; }
+    function credit() { return sameSet(Object.keys(marks).map(Number).sort(function (x, y) { return x - y; }), want()) ? 1 : 0; }
+    return { el: host, credit: credit, answered: function () { return Object.keys(marks).length > 0; },
+      mark: function () {
+        lock = true;
+        var w = want();
+        chips.forEach(function (o) { o.c.disabled = true; paint(o.c, w.indexOf(o.i) >= 0); });
+        badge(host, credit() >= 1, w.length ? 'الزَّوَايَا الْقَائِمَةُ: ' + w.map(function (i) { return i + 1; }).join(' · ') : 'لَا زَاوِيَةَ قَائِمَةً');
+      }, fix: function () { return ''; } };
+  }
+
+  /* les points alignes */
+  function typeLines(b, st, onChange) {
+    var host = el('div', 'sh'); head(b, host);
+    var NS = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 330 190'); s.setAttribute('width', '100%');
+    s.style.cssText = 'display:block;max-width:330px;margin:8px auto;background:#fff;border:2px solid #e2d9c8;border-radius:12px';
+    var taps = {}, lock = false, dots = [];
+    (b.pts || []).forEach(function (p, i) {
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); c.setAttribute('r', 7);
+      c.setAttribute('fill', '#fff'); c.setAttribute('stroke', '#7a4a1f'); c.setAttribute('stroke-width', '2.5');
+      c.setAttribute('class', 'lpt'); c.style.cursor = 'pointer';
+      c.onclick = function () {
+        if (lock) return;
+        if (taps[i]) { delete taps[i]; c.setAttribute('fill', '#fff'); } else { taps[i] = 1; c.setAttribute('fill', '#7a4a1f'); }
+        onChange();
+      };
+      dots.push({ c: c, i: i }); s.appendChild(c);
+    });
+    host.appendChild(s);
+    function credit() { return sameSet(Object.keys(taps).map(Number).sort(function (x, y) { return x - y; }), b.target.slice().sort(function (x, y) { return x - y; })) ? 1 : 0; }
+    return { el: host, credit: credit, answered: function () { return Object.keys(taps).length > 0; },
+      mark: function () {
+        lock = true;
+        dots.forEach(function (o) {
+          var right = b.target.indexOf(o.i) >= 0;
+          o.c.setAttribute('fill', right ? '#2f8f4e' : '#fff');
+          o.c.setAttribute('stroke', right ? '#2f8f4e' : '#c9bda6');
+        });
+        badge(host, credit() >= 1, 'الصَّوَابُ: ' + b.target.map(function (i) { return i + 1; }).join(' · '));
+      }, fix: function () { return ''; } };
+  }
+
   var R = window.RAIDA_TYPES = window.RAIDA_TYPES || {};
   R['sheet-sum'] = function (b) {
     var host = el('div', 'sh');
@@ -430,4 +710,11 @@
   R['sheet-col'] = sheetType(renderCol);
   R['sheet-tab'] = sheetType(renderTab);
   R['sheet-yn'] = sheetType(renderYn);
+  R['sheet-multiples'] = typeMultiples;
+  R['sheet-seq'] = typeSeq;
+  R['sheet-tab4'] = typeTab4;
+  R['sheet-sqgrid'] = typeSqgrid;
+  R['sheet-match2c'] = typeMatch2c;
+  R['sheet-rangles'] = typeRangles;
+  R['sheet-lines'] = typeLines;
 })();
