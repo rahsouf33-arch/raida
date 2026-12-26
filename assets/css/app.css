@@ -278,6 +278,12 @@ textarea{width:100%;min-height:110px;line-height:1.9}
 .cloze-item .sen{flex:1;min-width:150px}
 /* le trou ne doit jamais toucher les mots qui l'entourent */
 .cloze-item .sen .slot{margin:2px 8px}
+/* francais : la case fait la largeur de la reponse et reste sur la ligne des mots */
+.fr .cloze-item .sen{display:flex;align-items:baseline;flex-wrap:nowrap;white-space:nowrap}
+.fr .cloze-item .sen .slot{
+  margin:0 8px;min-width:0;min-height:1.5em;width:auto;padding:0 6px;border-radius:8px;
+  border-width:2px;font:inherit;line-height:1.45;vertical-align:baseline;display:inline-block
+}
 .ord-slots{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 
 .link-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -854,12 +860,32 @@ body.no-tts .q-say{display:none !important}
 .cloze-item{gap:14px;margin:14px 0}
 .cloze-item img{width:142px;max-width:44%;border-radius:14px;flex:none}
 .cloze-item .sen{flex:1;min-width:172px;font-size:1.24rem;font-weight:700;line-height:2.05}
-@media (max-width:380px){ .cloze-item .sen .slot{min-width:92px} }
+@media (max-width:380px){ .fr .cloze-item .sen .slot{min-width:0} }
 .bank{gap:10px}
 .bank .chip{font-size:1.08rem;font-weight:800;padding:12px 18px}
 #app .q-card .q-head .lbl{font-size:1.06rem;font-weight:800;line-height:1.7}
 /* consigne courte sous l'enonce : petite, secondaire, une seule ligne */
 .q-instr{font-size:.84rem;font-weight:600;color:var(--muted);line-height:1.55;margin:2px 2px 8px;text-align:right}
+/* francais : consigne collee au haut-parleur, groupe aligne a gauche */
+#app.fr .q-instr-in{
+  flex:1;min-width:0;margin:0;padding:0;text-align:left;align-self:center;
+  font-size:1.02rem;font-weight:700;color:var(--ink);line-height:1.35;
+  overflow-wrap:anywhere;hyphens:none
+}
+/* francais : illustrations plus petites et centrees, pour que la question
+   et ses choix tiennent sur un seul ecran de telephone */
+#app.fr .q-img{max-height:132px;width:auto;max-width:100%;margin:0 auto;display:block}
+#app.fr .tpic-art{aspect-ratio:auto;height:104px}
+#app.fr .tpic-art>img{width:100%!important;height:100%!important;max-height:100%;max-width:100%;object-fit:contain}
+#app.fr .tpic-art>svg{width:auto;height:100%;max-width:100%}
+#app.fr .arw-art>svg{max-height:160px;width:auto;max-width:100%;margin:0 auto;display:block}
+#app.fr .clg-art>svg{max-height:112px;width:auto;max-width:100%;margin:0 auto;display:block}
+#app.fr .cloze-item img{max-height:112px;width:auto}
+#app.fr .link-img{max-height:52px}
+#app.fr .q-head{justify-content:flex-start}
+#app.fr .q-prompt{text-align:left;margin:2px 2px 8px}
+#app.fr .eq-row{margin:7px 0}
+#app.fr .q-prompt .lbl{font-size:1.06rem;font-weight:700;line-height:1.6}
 
 /* ---- une question a la fois : consigne fixe en haut ---- */
 .qbar{
@@ -1147,11 +1173,6 @@ body.a4-mode .top{display:none !important}
 .home-contact .hc-nature{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);
   color:var(--muted);font-size:.82rem;line-height:1.6}
 .home-contact .hc-src{word-break:break-all}
-.home-contact .home-follow{display:flex;gap:10px;margin:10px 0 2px}
-.home-contact .home-follow .hc-link{flex:1;display:inline-flex;align-items:center;justify-content:center;
-  gap:7px;margin:0;padding:9px 6px;border:2px solid var(--line);border-radius:14px;
-  background:var(--bg-tint);font-size:.92rem;word-break:normal;line-height:1.2}
-.home-contact .home-follow .hc-link svg{flex:none;color:var(--gold)}
 
 /* classement en tableau (type table) */
 .tbl-wrap{margin:2px 0}
@@ -1180,3 +1201,26 @@ body.a4-mode .top{display:none !important}
 /* --- carte du livre : largeur pleine, jamais plus haute qu'un ecran --- */
 #app .q-img-full.card{width:auto;max-width:100%;max-height:62vh;margin:0 auto;object-fit:contain}
 .a4-img img.card{max-height:185mm;width:auto;max-width:100%;margin:0 auto}
+
+/* ---------- Période 2 : image numérotée + coloriage ---------- */
+.arw-art,.clg-art{border:2px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;margin-bottom:12px}
+.arw-art svg,.clg-art svg{display:block;width:100%;height:auto}
+.arw-row{display:flex;align-items:flex-start;gap:10px;margin:10px 0}
+.arw-n{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95rem}
+.arw-opts{display:flex;flex-wrap:wrap;gap:7px;flex:1}
+.arw-opts .opt-chip{min-height:42px;padding:6px 13px;border-radius:14px;font-size:.98rem;box-shadow:none}
+.clg-say{direction:ltr;text-align:left;font-weight:700;font-size:1.02rem;line-height:1.5;
+  background:var(--accent-soft);border-radius:14px;padding:8px 12px;margin-bottom:10px;color:var(--ink)}
+.clg-pal{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.clg-sw{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:14px;
+  border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;
+  font-size:.95rem;font-weight:700;cursor:pointer}
+.clg-sw.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.clg-dot{width:20px;height:20px;border-radius:50%;border:2px solid #33404a;display:inline-block}
+.clg-name{direction:ltr}
+.clg-art .cl-region{cursor:pointer}
+.clg-art .cl-region.on .cf{stroke-width:3}
+.clg-art .cl-region.ok{outline:none}
+.clg-art .cl-region.ok .cf{stroke:#1e7d4f}
+.clg-art .cl-region.no .cf{stroke:#c0392b}
