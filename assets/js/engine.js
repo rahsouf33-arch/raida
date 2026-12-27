@@ -351,6 +351,8 @@
   var TG_URL = 'https://t.me/raidamaroc';
   /* le bot : le رأي يوصل ليه مباشرة، ماشي للإيميل وماشي للقناة */
   var BOT_URL = 'https://t.me/Riadamaroc_bot';
+  /* الواجهة اللي كتصيفط التقييم للبوت مباشرة (المفتاح مخزن عندها، ماشي هنا) */
+  var RATE_URL = 'https://raida-rating.rahsouf-raida.workers.dev/rate';
   var FB_PAGE_URL = 'https://www.facebook.com/share/1AYC5WKdX4/';
   var FB_GROUP_URL = 'https://www.facebook.com/share/g/1KNFk99Que/';
   var MAIL_TO = 'mailto:rahsouf33@gmail.com';
@@ -542,12 +544,14 @@
       }
       window.location.href = url;
     }
-    function thanks() {
+    function thanks(direct) {
       box.innerHTML = '';
       var t = el('div', null, 'شكراً');
       t.style.cssText = 'font-weight:900;font-size:1.3rem;margin:6px 0 6px';
       box.appendChild(t);
-      var l = el('div', null, 'رَأْيُكَ مَكْتُوبٌ فِي تِلْغْرَام. صَيِّفْطُو (Send) وَيَصِلُنَا.');
+      var l = el('div', null, direct
+        ? 'رَأْيُكَ وَصَلَ. شُكْرًا، وَسَنُصْلِحُ مَا نَقْدِرُ عَلَيْهِ.'
+        : 'رَأْيُكَ مَكْتُوبٌ فِي تِلْغْرَام. صَيِّفْطُو (Send) وَيَصِلُنَا.');
       l.style.cssText = 'font-size:.85rem;color:var(--muted);line-height:1.8';
       box.appendChild(l);
       var ok = el('button', null, 'حسناً');
@@ -560,15 +564,28 @@
     }
     send.onclick = function () {
       if (!chosen) { sub.textContent = 'اِخْتَرْ عَدَدَ النُّجُومِ أَوَّلًا'; sub.style.color = 'var(--accent)'; return; }
-      var lines = ['تقييم: ' + chosen + ' من 5'];
       var txt = ta.value.trim();
-      if (txt) lines.push('الرأي: ' + txt);
       var ver = '';
       if (window.RaidaVersion) { try { ver = window.RaidaVersion.versionName(); } catch (e) { ver = ''; } }
       if (!ver && SITE.ver) ver = SITE.ver;
+      var lines = ['تقييم: ' + chosen + ' من 5'];
+      if (txt) lines.push('الرأي: ' + txt);
       if (ver) lines.push('(النسخة ' + ver + ')');
-      open(BOT_URL + '?text=' + encodeURIComponent(lines.join('\n')));
-      thanks();
+      var link = BOT_URL + '?text=' + encodeURIComponent(lines.join('\n'));
+      /* أولا: إرسال مباشر. إلا ما كانش (بلا أنترنت، ولا التطبيق بلا إذن
+         الأنترنت) كنحلو محادثة البوت بالنص واجد، حتى ما يضيعش الرأي. */
+      send.disabled = true;
+      var done = function (ok) {
+        send.disabled = false;
+        if (!ok) open(link);
+        thanks(ok);
+      };
+      if (!window.fetch) { done(false); return; }
+      fetch(RATE_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ stars: chosen, text: txt, version: ver })
+      }).then(function (r) { done(!!r && r.ok); }).catch(function () { done(false); });
     };
     tg.onclick = function () { open(TG_URL); close(); };
 
