@@ -580,7 +580,9 @@
         if (!ok) open(link);
         thanks(ok);
       };
-      if (!window.fetch) { done(false); return; }
+      /* dans l'application (pont natif) on ne fait aucun appel réseau :
+         le رأي part par le lien du bot, comme prévu. Sur le site, on poste. */
+      if (window.RaidaVersion || !window.fetch) { done(false); return; }
       fetch(RATE_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
