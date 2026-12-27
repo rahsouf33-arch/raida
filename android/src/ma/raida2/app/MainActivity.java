@@ -2,33 +2,55 @@ package ma.raida2.app;
 
 import android.app.Activity;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.util.Base64;
 import android.view.KeyEvent;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/* The native shell around the web app. Five bridges are exposed to the page,
+   and the page only works when every one of them is present:
+     RaidaVersion  versionName / versionCode / openUrl / checkUpdate
+     RaidaSave     save(name, mime, base64) into Downloads
+     RaidaTTS      languages / ready / diagnose / speak / stop
+     RaidaPrint    print(html, name) through the system print dialog
+     RaidaShare    share(text) through the system chooser
+   engine.js reads window.RaidaVersion to know it runs inside the app, so a
+   shell without that bridge silently loses the in-app update check. */
 public class MainActivity extends Activity {
 
     private WebView web;
     private TextToSpeech tts;
-    private String ttsLangs = "";
+    private final Handler ui = new Handler();
+
+    private volatile String ttsLangs = "";
     private volatile boolean ttsReady = false;
     private volatile String ttsError = "";
     private volatile String pendingText = null;
@@ -50,9 +72,26 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(false);
 
-        web.setWebViewClient(new WebViewClient());
+        /* every link that leaves the bundled page opens in the phone's own
+           app (Telegram, Facebook, the browser); file:// stays inside. */
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request == null ? null : request.getUrl();
+                return openExternal(u == null ? null : u.toString());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return openExternal(url);
+            }
+        });
+
         web.addJavascriptInterface(new Bridge(), "RaidaSave");
         web.addJavascriptInterface(new TtsBridge(), "RaidaTTS");
+        web.addJavascriptInterface(new PrintBridge(), "RaidaPrint");
+        web.addJavascriptInterface(new ShareBridge(), "RaidaShare");
+        web.addJavascriptInterface(new VersionBridge(), "RaidaVersion");
 
         web.setDownloadListener(new DownloadListener() {
             @Override
@@ -102,6 +141,161 @@ public class MainActivity extends Activity {
             }
         });
     }
+
+    /* ---------- version, update check, external links ---------- */
+
+    public class VersionBridge {
+        @JavascriptInterface
+        public String versionName() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return pi.versionName == null ? "" : pi.versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public int versionCode() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return pi.versionCode;
+            } catch (Exception e) {
+                return 0;
+            }
+        }
+
+        @JavascriptInterface
+        public void openUrl(String url) {
+            final String u = url;
+            ui.post(new Runnable() {
+                public void run() { openExternal(u); }
+            });
+        }
+
+        /* the page calls this with the version.json address; the answer goes
+           back into the page as window.__raidaUpdate(object or null). */
+        @JavascriptInterface
+        public void checkUpdate(final String url) {
+            new Thread(new Runnable() {
+                public void run() {
+                    String json = null;
+                    HttpURLConnection c = null;
+                    try {
+                        c = (HttpURLConnection) new URL(url).openConnection();
+                        c.setConnectTimeout(8000);
+                        c.setReadTimeout(8000);
+                        c.setInstanceFollowRedirects(true);
+                        c.setRequestProperty("Cache-Control", "no-cache");
+                        if (c.getResponseCode() == 200) {
+                            BufferedReader r = new BufferedReader(
+                                    new InputStreamReader(c.getInputStream(), "UTF-8"));
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = r.readLine()) != null) sb.append(line);
+                            r.close();
+                            String body = sb.toString().trim();
+                            if (body.length() > 1 && body.charAt(0) == '{') json = body;
+                        }
+                    } catch (Exception e) {
+                        json = null;
+                    } finally {
+                        if (c != null) {
+                            try { c.disconnect(); } catch (Exception e) { }
+                        }
+                    }
+                    final String payload = json == null ? "null" : json;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            String js = "(function(){try{var d=" + payload
+                                    + ";if(window.__raidaUpdate)window.__raidaUpdate(d);}catch(e){}})();";
+                            if (web != null) web.evaluateJavascript(js, null);
+                        }
+                    });
+                }
+            }).start();
+        }
+    }
+
+    private boolean openExternal(String url) {
+        if (url == null) return false;
+        String u = url.trim();
+        if (u.length() == 0) return false;
+        if (u.startsWith("javascript:")) return true;
+        if (u.startsWith("file://") || u.startsWith("about:") || u.startsWith("data:")) return false;
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            toast("\u0645\u0627 \u0644\u0642\u064a\u062a\u0634 \u062a\u0637\u0628\u064a\u0642 \u064a\u0641\u062a\u062d \u0647\u0627\u062f \u0627\u0644\u0631\u0627\u0628\u0637");
+        }
+        return true;
+    }
+
+    /* ---------- printing the exercise sheet ---------- */
+
+    public class PrintBridge {
+        @JavascriptInterface
+        public void print(final String html, final String name) {
+            ui.post(new Runnable() {
+                public void run() {
+                    final String job = (name == null || name.length() == 0) ? "raida" : name;
+                    final WebView pv = new WebView(MainActivity.this);
+                    WebSettings s = pv.getSettings();
+                    s.setJavaScriptEnabled(true);
+                    s.setAllowFileAccess(true);
+                    s.setAllowContentAccess(true);
+                    pv.setWebViewClient(new WebViewClient() {
+                        @Override
+                        public void onPageFinished(WebView view, String url) {
+                            ui.postDelayed(new Runnable() {
+                                public void run() { startPrint(pv, job); }
+                            }, 400);
+                        }
+                    });
+                    pv.loadDataWithBaseURL("file:///android_asset/www/", html, "text/html", "utf-8", null);
+                }
+            });
+        }
+    }
+
+    private void startPrint(WebView view, String job) {
+        try {
+            PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+            PrintAttributes attrs = new PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setResolution(new PrintAttributes.Resolution("raida", "raida", 600, 600))
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+                    .build();
+            pm.print(job, view.createPrintDocumentAdapter(job), attrs);
+        } catch (Exception e) {
+            toast("\u0645\u0627 \u0642\u062f\u0631\u062a\u0634 \u0646\u0641\u062a\u062d \u0627\u0644\u0637\u0628\u0627\u0639\u0629");
+        }
+    }
+
+    /* ---------- sharing the app ---------- */
+
+    public class ShareBridge {
+        @JavascriptInterface
+        public void share(final String text) {
+            ui.post(new Runnable() {
+                public void run() {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_SEND);
+                        i.setType("text/plain");
+                        i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                        startActivity(Intent.createChooser(i, "\u0634\u0627\u0631\u0643 \u0631\u0627\u0626\u062f\u0629"));
+                    } catch (Exception e) {
+                        toast("\u0645\u0627 \u0642\u062f\u0631\u062a\u0634 \u0646\u0634\u0627\u0631\u0643");
+                    }
+                }
+            });
+        }
+    }
+
+    /* ---------- text to speech ---------- */
 
     public class TtsBridge {
         @JavascriptInterface
@@ -198,6 +392,8 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ---------- saving a file into Downloads ---------- */
+
     public class Bridge {
         @JavascriptInterface
         public void save(String name, String mime, String base64) {
@@ -244,6 +440,18 @@ public class MainActivity extends Activity {
             return true;
         }
         return super.onKeyDown(code, event);
+    }
+
+    @Override
+    protected void onPause() {
+        try { if (tts != null) tts.stop(); } catch (Exception e) { }
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        try { if (tts != null) tts.stop(); } catch (Exception e) { }
+        super.onStop();
     }
 
     @Override
