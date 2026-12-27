@@ -16,13 +16,15 @@ const FILES = [
   './papers/raida-p3.html',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'
 ];
-/* ce qui doit venir du réseau quand il est là */
+/* ce qui doit venir du réseau quand il est là : la page, la version, le
+   code et les données. Le cache ne sert plus que hors ligne pour eux. */
 function netFirst(req, url) {
   if (req.mode === 'navigate') return true;
   const p = url.pathname;
   if (p.endsWith('/version.json')) return true;
   if (p.endsWith('/index.html')) return true;
   if (p.endsWith('/sw.js')) return true;
+  if (/\/assets\/(js|css)\/[^\/]+\.(js|css)$/.test(p)) return true;
   return /\/data\/[^\/]+\.js$/.test(p);
 }
 /* index.html et version.json sont petits : on casse aussi le cache HTTP
