@@ -349,6 +349,8 @@
   var SITE_URL = 'https://rahsouf33-arch.github.io/raida/';
   var APK_URL = 'https://rahsouf33-arch.github.io/raida/raida.apk';
   var TG_URL = 'https://t.me/raidamaroc';
+  /* le bot : le رأي يوصل ليه مباشرة، ماشي للإيميل وماشي للقناة */
+  var BOT_URL = 'https://t.me/Riadamaroc_bot';
   var FB_PAGE_URL = 'https://www.facebook.com/share/1AYC5WKdX4/';
   var FB_GROUP_URL = 'https://www.facebook.com/share/g/1KNFk99Que/';
   var MAIL_TO = 'mailto:rahsouf33@gmail.com';
@@ -528,7 +530,7 @@
       'background:var(--accent);color:#fff;font:inherit;font-weight:900;font-size:1rem;cursor:pointer';
     box.appendChild(send);
 
-    var tg = el('button', null, 'صيفط فتلغرام');
+    var tg = el('button', null, 'قناة تلغرام');
     tg.type = 'button';
     tg.style.cssText = 'margin-top:8px;min-height:42px;width:100%;border-radius:14px;border:0;' +
       'background:transparent;color:var(--accent);font:inherit;font-weight:800;font-size:.9rem;cursor:pointer';
@@ -545,7 +547,7 @@
       var t = el('div', null, 'شكراً');
       t.style.cssText = 'font-weight:900;font-size:1.3rem;margin:6px 0 6px';
       box.appendChild(t);
-      var l = el('div', null, 'رَأْيُكَ وَصَلَ، وَسَنُصْلِحُ مَا نَقْدِرُ عَلَيْهِ.');
+      var l = el('div', null, 'رَأْيُكَ مَكْتُوبٌ فِي تِلْغْرَام. صَيِّفْطُو (Send) وَيَصِلُنَا.');
       l.style.cssText = 'font-size:.85rem;color:var(--muted);line-height:1.8';
       box.appendChild(l);
       var ok = el('button', null, 'حسناً');
@@ -561,14 +563,14 @@
       var lines = ['تقييم: ' + chosen + ' من 5'];
       var txt = ta.value.trim();
       if (txt) lines.push('الرأي: ' + txt);
-      if (window.RaidaVersion) { try { lines.push('(النسخة ' + window.RaidaVersion.versionName() + ')'); } catch (e) { } }
-      var url = 'mailto:rahsouf33@gmail.com?subject=' +
-        encodeURIComponent('رَائِدَة — تقييم ' + chosen + ' من 5') +
-        '&body=' + encodeURIComponent(lines.join('\n'));
-      open(url);
+      var ver = '';
+      if (window.RaidaVersion) { try { ver = window.RaidaVersion.versionName(); } catch (e) { ver = ''; } }
+      if (!ver && SITE.ver) ver = SITE.ver;
+      if (ver) lines.push('(النسخة ' + ver + ')');
+      open(BOT_URL + '?text=' + encodeURIComponent(lines.join('\n')));
       thanks();
     };
-    tg.onclick = function () { open(TG_URL); thanks(); };
+    tg.onclick = function () { open(TG_URL); close(); };
 
     ov.appendChild(box);
     document.body.appendChild(ov);
