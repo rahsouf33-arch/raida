@@ -11,7 +11,7 @@
 ![offline](https://img.shields.io/badge/offline-yes-2E5AA8?labelColor=0F2A5C&style=flat-square)
 ![price](https://img.shields.io/badge/price-free%20%C2%B7%20no%20ads-2E5AA8?labelColor=0F2A5C&style=flat-square)
 
-[**فتح التطبيق**](https://rahsouf33-arch.github.io/raida/) · [**تحميل APK**](https://rahsouf33-arch.github.io/raida/raida.apk) · [**قناة تيليغرام**](https://t.me/raidamaroc)
+[**فتح التطبيق**](https://rahsouf33-arch.github.io/raida/) · [**تحميل APK**](https://rahsouf33-arch.github.io/raida/raida.apk) · [**الإصدارات**](https://github.com/rahsouf33-arch/raida/releases) · [**قناة تيليغرام**](https://t.me/raidamaroc)
 
 </div>
 
@@ -62,7 +62,7 @@
 
 ### أندرويد (APK)
 
-1. حمّل الملف [`raida.apk`](https://rahsouf33-arch.github.io/raida/raida.apk) (حوالي 20 ميغابايت).
+1. حمّل الملف [`raida.apk`](https://rahsouf33-arch.github.io/raida/raida.apk) (حوالي 20 ميغابايت)، أو نزّله من صفحة [الإصدارات](https://github.com/rahsouf33-arch/raida/releases/latest) حيث الملف نفسه مرفق بكل إصدار.
 2. افتح الملف من التحميلات. إن طلب الهاتف السماح بالتثبيت من مصدر غير معروف، فعّل الخيار من الإعدادات وأكمل التثبيت.
 3. يعمل التطبيق بلا إنترنت بعد التثبيت.
 
