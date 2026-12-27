@@ -1615,7 +1615,7 @@
       return { el: d, credit: function () { return 0; }, answered: function () { return false; }, mark: function () { }, fix: function () { return ''; } };
     }
     var inst = fn(b, st, function () { if (S.updateProgress) S.updateProgress(); });
-    if (b.img && b.t !== 'blocks' && b.t !== 'text' && !(b.t === 'paint' && b.kind === 'doc')) {
+    if (b.img && b.t !== 'blocks' && b.t !== 'text' && b.t !== 'arrowimg' && !(b.t === 'paint' && b.kind === 'doc')) {
       var im = el('img', 'q-img' + (b.wide ? ' q-img-full' : ''));
       im.src = b.img;
       im.alt = '';
@@ -1940,7 +1940,7 @@
       if (b.dir === 'ltr') box.style.textAlign = 'left';
     }
     /* l'image de l'item (consigne « observe l'image ») s'imprime au-dessus */
-    if (b.img && t !== 'img' && t !== 'page' && t !== 'text' && t !== 'note' && t !== 'list' && t !== 'art') {
+    if (b.img && t !== 'img' && t !== 'page' && t !== 'text' && t !== 'note' && t !== 'list' && t !== 'art' && t !== 'arrowimg') {
       var bim = document.createElement('img');
       bim.src = b.img;
       bim.alt = '';
@@ -1982,6 +1982,28 @@
       (b.items || []).forEach(function (x, i) {
         box.appendChild(a4el('div', null, (i + 1) + '. ' + x));
       });
+      return box;
+    }
+    if (t === 'arrowimg') {
+      if (b.prompt) box.appendChild(a4stem(b.prompt, b));
+      if (b.img) {
+        var aim = document.createElement('img');
+        aim.src = b.img;
+        aim.alt = '';
+        aim.style.cssText = 'width:72mm;display:block;margin:1mm 0 2mm;border-radius:2mm';
+        box.appendChild(aim);
+      }
+      var awrap = a4el('div', 'a4-link');
+      var acolN = a4el('div', 'a4-link-col');
+      var acolW = a4el('div', 'a4-link-col');
+      (b.items || []).forEach(function (it) {
+        acolN.appendChild(a4el('div', 'a4-link-row', String(it.n) + '. '));
+      });
+      (b.items || []).slice().reverse().forEach(function (it) {
+        acolW.appendChild(a4el('div', 'a4-link-row', it.answer));
+      });
+      awrap.appendChild(acolN); awrap.appendChild(acolW);
+      box.appendChild(awrap);
       return box;
     }
     if (t === 'choice' || t === 'multi' || t === 'select') {
