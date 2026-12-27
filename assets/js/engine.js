@@ -215,6 +215,30 @@
      telechargement de l'APK reste visible.                              */
   var UPDATE_URL = 'https://rahsouf33-arch.github.io/raida/version.json';
   var UPDATE = { checked: false, latest: null, pending: false };
+  /* sur le site il n'y a pas de coquille native : la version se lit dans
+     version.json, et « تحقق من التحديث » interroge vraiment le réseau. */
+  var SITE = { ver: '', code: 0, busy: false };
+  function siteVersionUrl() {
+    return UPDATE_URL + (UPDATE_URL.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();
+  }
+  function siteVersionJson() {
+    if (!window.fetch) return Promise.reject(new Error('no fetch'));
+    return fetch(siteVersionUrl(), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { if (!r || !r.ok) throw new Error('http ' + (r && r.status)); return r.json(); });
+  }
+  function siteChipPaint() {
+    var c = document.getElementById('dw-version');
+    if (c) c.textContent = versionChip();
+  }
+  function siteLoadVersion() {
+    if (window.RaidaVersion) return;
+    siteVersionJson().then(function (d) {
+      if (!d || !d.versionName) return;
+      SITE.ver = String(d.versionName);
+      SITE.code = parseInt(d.versionCode, 10) || 0;
+      siteChipPaint();
+    }).catch(function () { });
+  }
   function updateBusy(on) {
     var b = document.getElementById('update-btn');
     if (!b) return;
@@ -335,6 +359,7 @@
     if (window.RaidaVersion) {
       try { return 'v' + window.RaidaVersion.versionName(); } catch (e) { return 'v'; }
     }
+    if (SITE.ver) return 'v' + SITE.ver;
     return 'الموقع';
   }
 
@@ -554,9 +579,46 @@
     });
   }
 
+  /* site : vrai aller-retour réseau, et un résultat clair */
+  function siteUpdateCheck() {
+    if (SITE.busy) return;
+    SITE.busy = true;
+    closeDrawer();
+    var st = document.getElementById('dw-update-status');
+    if (st) st.textContent = 'كنتحقق...';
+    updateAsk('كنتحقق من التحديث...');
+    siteVersionJson().then(function (d) {
+      SITE.busy = false;
+      var latest = parseInt(d && d.versionCode, 10) || 0;
+      var name = (d && d.versionName) || '';
+      if (!latest) throw new Error('bad version');
+      if (!SITE.code) { SITE.code = latest; SITE.ver = name; }
+      siteChipPaint();
+      var dot = document.getElementById('dw-update-dot');
+      var st2 = document.getElementById('dw-update-status');
+      if (latest > SITE.code) {
+        if (st2) st2.textContent = 'كاينة نسخة جديدة ' + name;
+        if (dot) dot.style.display = 'block';
+        updateAsk('كاينة نسخة جديدة ' + name + ' — أعد تحميل الصفحة');
+        return;
+      }
+      if (st2) st2.textContent = 'السيت محدّث · ' + name;
+      if (dot) dot.style.display = 'none';
+      updateAsk('السيت محدّث، آخر نسخة ' + name + '.');
+    }).catch(function () {
+      SITE.busy = false;
+      var st3 = document.getElementById('dw-update-status');
+      if (st3) st3.textContent = 'ما قدرناش نتحققو';
+      var dot2 = document.getElementById('dw-update-dot');
+      if (dot2) dot2.style.display = 'none';
+      updateAsk('ما قدرتش نتأكد من التحديث. تحقّق من الأنترنت.');
+    });
+  }
+
   function runUpdateCheck() {
     var R = window.RaidaVersion;
-    if (!R || DRAWER.busy) return;
+    if (!R) { siteUpdateCheck(); return; }
+    if (DRAWER.busy) return;
     closeDrawer();
     /* un resultat deja connu : on repond tout de suite, sans attendre le reseau */
     if (UPDATE.checked && UPDATE.latest) { updateModal(UPDATE.latest); return; }
@@ -634,6 +696,7 @@
     tt.appendChild(t2);
     head.appendChild(tt);
     var chip = el('span', null, versionChip());
+    chip.id = 'dw-version';
     chip.style.cssText = 'font-size:.72rem;font-weight:800;color:var(--accent);background:rgba(128,128,128,.16);' +
       'border-radius:999px;padding:3px 8px;white-space:nowrap;flex:0 0 auto';
     head.appendChild(chip);
@@ -656,6 +719,13 @@
       body.appendChild(urow);
     } else {
       body.appendChild(dwRow({ icon: 'android', label: 'تحميل التطبيق — أندرويد', href: APK_URL, download: true }));
+      var sst = el('span', null, 'اضغط للتحقق');
+      sst.id = 'dw-update-status';
+      sst.style.cssText = 'font-size:.78rem;color:var(--muted);font-weight:600';
+      var sdot = el('span');
+      sdot.id = 'dw-update-dot';
+      sdot.style.cssText = 'display:none;width:9px;height:9px;border-radius:50%;background:var(--accent);flex:0 0 9px';
+      body.appendChild(dwRow({ icon: 'update', label: 'تحقق من التحديث', sub: sst, trailing: sdot, onclick: runUpdateCheck }));
     }
 
     body.appendChild(dwSection('تواصل'));
@@ -2836,6 +2906,7 @@
   });
 
   /* ---------- boot ---------- */
+  siteLoadVersion();
   var saved = store('raida.theme');
   document.documentElement.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
   if (!ORDER.length) {

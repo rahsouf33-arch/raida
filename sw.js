@@ -1,18 +1,42 @@
-/* رائدة — cache local seulement. Aucune requête réseau sortante. */
-const CACHE = 'raida-v31';
+/* رائدة — cache local. Le réseau d'abord pour ce qui change à chaque
+   version (page, numéro de version, données), le cache d'abord pour les
+   images et la police : vite et hors ligne, sans jamais rester coincé
+   sur une ancienne version. */
+const CACHE = 'raida-v32';
 const FILES = [
   './', './index.html', './manifest.json',
-  './assets/css/app.css',
-  './assets/js/types-core.js', './assets/js/types-more.js', './assets/js/types-arabic.js', './assets/js/types-arrow.js',
-  './assets/js/types-math.js', './assets/js/engine.js',
+  './assets/css/app.css', './assets/css/sheet.css',
+  './assets/js/types-core.js', './assets/js/types-more.js',
+  './assets/js/types-arabic.js', './assets/js/types-arrow.js',
+  './assets/js/types-math.js', './assets/js/types-sheet.js',
+  './assets/js/types-lesson2.js', './assets/js/engine.js',
   './assets/vendor/html2pdf.bundle.min.js',
   './data/arabic.data.js', './data/french.data.js', './data/science.data.js',
   './data/islamic.data.js', './data/math.data.js',
-  './assets/js/types-sheet.js', './assets/js/types-lesson2.js',
   './papers/raida-p3.html',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'
 ];
-/* images et police : mises en cache au premier usage */
+/* ce qui doit venir du réseau quand il est là */
+function netFirst(req, url) {
+  if (req.mode === 'navigate') return true;
+  const p = url.pathname;
+  if (p.endsWith('/version.json')) return true;
+  if (p.endsWith('/index.html')) return true;
+  if (p.endsWith('/sw.js')) return true;
+  return /\/data\/[^\/]+\.js$/.test(p);
+}
+/* index.html et version.json sont petits : on casse aussi le cache HTTP
+   (10 minutes chez l'hébergeur) pour qu'une nouvelle version se voie
+   tout de suite. Les données (1 Mo) sont revalidées, pas rechargées. */
+function fresh(u) {
+  return u + (u.indexOf('?') < 0 ? '?' : '&') + 'raida=' + Date.now();
+}
+function store(req, resp) {
+  if (!resp || !resp.ok || resp.status !== 200) return resp;
+  const copy = resp.clone();
+  caches.open(CACHE).then(c => c.put(req, copy)).catch(() => { });
+  return resp;
+}
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -21,17 +45,23 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  let url;
+  try { url = new URL(e.request.url); } catch (err) { return; }
+  if (url.origin !== self.location.origin) return;
+  if (netFirst(e.request, url)) {
+    const p = url.pathname;
+    const hard = p.endsWith('/version.json') || p.endsWith('/index.html') || e.request.mode === 'navigate';
+    const req = hard
+      ? fetch(fresh(p + url.search), { cache: 'no-store', credentials: 'same-origin' })
+      : fetch(e.request, { cache: 'no-cache' });
+    e.respondWith(req.then(resp => store(e.request, resp)).catch(() =>
+      caches.match(e.request).then(hit => hit ||
+        (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
+    return;
+  }
   e.respondWith(caches.match(e.request).then(hit => {
     if (hit) return hit;
-    return fetch(e.request).then(resp => {
-      /* on ne garde que les vraies reponses completes */
-      if (resp && resp.ok && resp.status === 200) {
-        const copy = resp.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => { });
-      }
-      return resp;
-    }).catch(() => {
-      /* hors ligne : la page pour une navigation, sinon l'erreur telle quelle */
+    return fetch(e.request).then(resp => store(e.request, resp)).catch(() => {
       if (e.request.mode === 'navigate') return caches.match('./index.html');
       return Response.error();
     });
