@@ -1234,6 +1234,7 @@
     /* exactement ce texte. Rien ne s'affiche si l'entete le dit deja.      */
     var INSTR = {
       choice: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u062c\u0648\u0627\u0628 \u0627\u0644\u0635\u062d\u064a\u062d.',
+      tf: 'أختار: صحيح أم خطأ.',
       link: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0635\u0648\u0631\u0629 \u062b\u0645 \u0639\u0644\u0649 \u0643\u0644\u0645\u062a\u0647\u0627.',
       order: '\u0623\u0631\u062a\u0628 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a.',
       cloze: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u0643\u0644\u0645\u0629 \u062b\u0645 \u0627\u0644\u0641\u0631\u0627\u063a.',
@@ -1255,6 +1256,7 @@
     /* consigne francaise : meme role, meme brievete, une seule ligne */
     var INSTR_FR = {
       choice: 'Choisis la bonne réponse.',
+      tf: 'Vrai ou faux ?',
       link: 'Touche l\'image puis son mot.',
       order: 'Range les mots dans l\'ordre.',
       cloze: 'Choisis le mot, puis complète.',
@@ -1615,7 +1617,7 @@
       return { el: d, credit: function () { return 0; }, answered: function () { return false; }, mark: function () { }, fix: function () { return ''; } };
     }
     var inst = fn(b, st, function () { if (S.updateProgress) S.updateProgress(); });
-    if (b.img && b.t !== 'blocks' && b.t !== 'text' && b.t !== 'arrowimg' && !(b.t === 'paint' && b.kind === 'doc')) {
+    if (b.img && b.t !== 'blocks' && b.t !== 'text' && b.t !== 'arrowimg' && b.t !== 'hotspot' && b.t !== 'jointcolor' && b.t !== 'jointarrow' && !(b.t === 'paint' && b.kind === 'doc')) {
       var im = el('img', 'q-img' + (b.wide ? ' q-img-full' : ''));
       im.src = b.img;
       im.alt = '';
@@ -2017,6 +2019,14 @@
       } else {
         (b.options || []).forEach(function (o, i) { box.appendChild(a4opt(letters[i] || String(i + 1), o)); });
       }
+      return box;
+    }
+    if (t === 'tf') {
+      if (b.prompt) box.appendChild(a4stem(b.prompt, b));
+      var tfr = a4el('div', 'a4-tiles');
+      tfr.appendChild(a4el('span', 'a4-tile', window.RAIDA_LANG === 'fr' ? 'VRAI ☐' : '\u0635\u064e\u062d\u0650\u064a\u062d \u2610'));
+      tfr.appendChild(a4el('span', 'a4-tile', window.RAIDA_LANG === 'fr' ? 'FAUX ☐' : '\u062e\u064e\u0637\u064e\u0623 \u2610'));
+      box.appendChild(tfr);
       return box;
     }
     if (t === 'check') {

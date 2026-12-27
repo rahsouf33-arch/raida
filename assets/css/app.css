@@ -1267,3 +1267,62 @@ body.a4-mode .top{display:none !important}
 /* francais : l'entete de section prend la meme forme que les autres matieres
    (badge numerote, titre, points) ; la consigne de section ne s'y ajoute plus */
 #app.fr .section-head .sec-instr{display:none}
+
+/* ---------- hotspot : toucher une partie de l'image ---------- */
+.hs-wrap{display:flex;justify-content:center;padding:4px 0}
+.hs-box{position:relative;width:100%;max-width:520px;line-height:0;border-radius:14px;overflow:hidden}
+.hs-img{width:100%;height:auto;display:block;user-select:none;-webkit-user-drag:none}
+.hs-region{position:absolute;padding:0;margin:0;border:0;background:transparent;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hs-region:hover{background:rgba(58,120,214,.10)}
+.hs-region.sel{background:rgba(214,58,58,.45);box-shadow:inset 0 0 0 3px #d63a3a}
+.hs-region.ok{background:rgba(46,160,90,.28);box-shadow:inset 0 0 0 3px #2ea05a}
+.hs-region.no{background:rgba(214,58,58,.45);box-shadow:inset 0 0 0 3px #d63a3a}
+
+/* ---- صح / خطأ (vrai / faux) ---- */
+.tf-wrap{margin-top:2px}
+.tf-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tf-btn{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  min-height:76px;padding:14px 8px;border:2px solid var(--line);
+  border-radius:18px;background:var(--card);color:var(--ink);
+  font:inherit;font-size:1.4rem;font-weight:900;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.tf-btn .tf-ico{font-size:1.5rem;line-height:1;opacity:.45}
+.tf-btn .tf-lbl{line-height:1.1}
+.tf-btn.sel{border-color:#0f2a5c;background:#e9eef8}
+.tf-btn.sel .tf-ico{opacity:1}
+.tf-btn.ok{border-color:var(--ok);background:var(--ok-soft)}
+.tf-btn.ok .tf-ico,.tf-btn.ok .tf-lbl{color:var(--ok);opacity:1}
+.tf-btn.no{border-color:var(--no);background:var(--no-soft)}
+.tf-btn.no .tf-ico,.tf-btn.no .tf-lbl{color:var(--no);opacity:1}
+.tf-btn[disabled]{cursor:default;opacity:1}
+
+/* ---- colorier les articulations / relier un nom a un point ---- */
+.jc-region{transition:background .12s;border-radius:50%}
+.hs-region.ok{box-shadow:inset 0 0 0 4px #1e7d4f}
+.hs-region.no{box-shadow:inset 0 0 0 4px #c0392b}
+.ja-wrap{position:relative;display:flex;gap:10px;align-items:center;direction:ltr}
+.ja-arrows{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.ja-region{background:transparent;border-radius:12px}
+.ja-region:hover{background:rgba(58,120,214,.10)}
+.ja-names{display:flex;flex-direction:column;gap:8px;width:31%;min-width:96px;justify-content:center;direction:rtl}
+.ja-names .joint-name{flex:0 0 auto;width:100%;padding:10px 6px;border:2px solid var(--line);
+  border-radius:14px;background:#fff;font:inherit;font-weight:800;font-size:1.05rem;color:var(--ink);cursor:pointer}
+.ja-names .joint-name.pick{border-color:#0f2a5c;background:#e9eef8}
+.ja-names .joint-name[disabled]{cursor:default}
+
+/* blocs de base 10 (centaines / dizaines / unités) */
+.bten{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.bten-col,.bten-grp{border:1px solid #dbe3ee;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:6px;align-items:center;background:#fff}
+.bten-col{flex:1 1 30%}
+.bten-col.ok,.bten-grp.ok{border-color:#2e9e63;background:#eaf7ef}
+.bten-col.no,.bten-grp.no{border-color:#c0392b;background:#fdeceb}
+.bten-head{font-weight:700;font-size:13px;color:#28405f}
+.bten-val{min-width:26px;text-align:center;font-weight:700;color:#28405f}
+.bten-ctl{display:flex;align-items:center;gap:10px}
+.bten-btn{width:30px;height:30px;border-radius:8px;border:1px solid #c9d6e6;background:#f2f7fd;font-size:18px;line-height:1;color:#28405f}
+.bten-blocks{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;min-height:24px;align-items:flex-start}
+.bten-total{flex:1 1 100%;text-align:center;font-weight:700;color:#0f2a5c;font-size:15px}
+.bten-opts{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
+.bten-read{flex:1 1 100%;display:flex;gap:14px;flex-wrap:wrap;justify-content:center}

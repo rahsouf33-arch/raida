@@ -268,7 +268,8 @@
           var isY = b.answers.indexOf(c.textContent) >= 0;
           var picked = st.pick.indexOf(c.textContent) >= 0;
           c.classList.toggle('under', isY);
-          c.classList.add(isY ? 'ok' : (picked ? 'no' : ''));
+          if (isY) c.classList.add('ok');
+          else if (picked) c.classList.add('no');
         });
       },
       fix: function () { return 'الكَلِماتُ الْبَصَرِيَّة: ' + b.answers.join(' · '); }

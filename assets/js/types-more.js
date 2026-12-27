@@ -554,7 +554,8 @@
       box.style.fontSize = '.9rem';
       box.style.margin = '8px 0';
     }
-    box.textContent = b.text || '';
+    box.textContent = b.body || b.text || '';
+    if (b.big) box.style.whiteSpace = 'pre-line';
     return { el: box, credit: function () { return 0; }, answered: function () { return true; }, mark: function () { }, fix: function () { return ''; } };
   };
 
@@ -1170,6 +1171,117 @@
     };
   };
 
+  /* ---------------- bten : les blocs de base 10 ----------------
+     mode 'build' : l'élève ajoute des centaines / dizaines / unités pour
+     composer le nombre demandé.  mode 'read' : il lit les blocs et choisit
+     le nombre.  b.answer = [centaines, dizaines, unités]. */
+  R.bten = function (b, st, onChange) {
+    var wrap = el('div', 'bten');
+    var ans = b.answer || [0, 0, 0];
+    function cell(sz) {
+      var d = document.createElement('div');
+      d.style.width = sz + 'px'; d.style.height = sz + 'px';
+      d.style.border = '1px solid #9db3cc'; d.style.background = '#dbe7f6';
+      d.style.borderRadius = '2px'; d.style.boxSizing = 'border-box';
+      return d;
+    }
+    function flat() {
+      var f = document.createElement('div');
+      f.style.display = 'grid'; f.style.gridTemplateColumns = 'repeat(10,3px)';
+      f.style.gap = '1px'; f.style.padding = '3px'; f.style.background = '#eef4fb';
+      f.style.border = '1px solid #8fa8c8'; f.style.borderRadius = '4px';
+      for (var i = 0; i < 100; i++) f.appendChild(cell(3));
+      return f;
+    }
+    function rod() {
+      var r = document.createElement('div');
+      r.style.display = 'grid'; r.style.gridTemplateRows = 'repeat(10,3px)';
+      r.style.gap = '1px'; r.style.padding = '3px'; r.style.background = '#eef4fb';
+      r.style.border = '1px solid #8fa8c8'; r.style.borderRadius = '4px';
+      for (var i = 0; i < 10; i++) r.appendChild(cell(3));
+      return r;
+    }
+    function unit() { var u = cell(8); u.style.width = '8px'; u.style.height = '8px'; return u; }
+    function fill(box, kind, n) {
+      box.innerHTML = '';
+      for (var i = 0; i < n; i++) box.appendChild(kind === 'h' ? flat() : kind === 't' ? rod() : unit());
+    }
+    if (b.mode === 'read') {
+      var bxs = el('div', 'bten-blocks bten-read');
+      ['h', 't', 'u'].forEach(function (k, i) {
+        var g = el('div', 'bten-grp');
+        fill(g, k, ans[i]);
+        bxs.appendChild(g);
+      });
+      wrap.appendChild(bxs);
+      var opts = el('div', 'bten-opts');
+      var btns = [];
+      (b.options || []).forEach(function (o, i) {
+        var c = el('button', 'opt-chip bten-opt', String(o));
+        c.type = 'button';
+        c.onclick = function () { if (st.locked) return; st.pick = i; paintRead(); onChange(); };
+        btns.push(c); opts.appendChild(c);
+      });
+      wrap.appendChild(opts);
+      function paintRead() {
+        btns.forEach(function (c, i) {
+          c.classList.toggle('sel', st.pick === i);
+          if (st.locked) c.classList.add(i === b.correct ? 'ok' : 'no');
+        });
+      }
+      paintRead();
+      return {
+        el: wrap,
+        credit: function () { return st.pick === b.correct ? 1 : 0; },
+        answered: function () { return st.pick != null; },
+        mark: function () { st.locked = true; paintRead(); },
+        fix: function () { return 'العَدَدُ هُوَ ' + (b.options || [])[b.correct]; }
+      };
+    }
+    st.h = st.h || 0; st.t = st.t || 0; st.u = st.u || 0;
+    var total = el('div', 'bten-total');
+    var cols = [['h', 'مِئَات'], ['t', 'عَشَرَات'], ['u', 'آحَاد']];
+    var groups = [];
+    cols.forEach(function (c, i) {
+      var g = el('div', 'bten-col');
+      g.appendChild(el('div', 'bten-head', c[1]));
+      var val = el('div', 'bten-val', '0');
+      var plus = el('button', 'bten-btn', '+'); plus.type = 'button';
+      var minus = el('button', 'bten-btn', '−'); minus.type = 'button';
+      plus.onclick = function () { if (st.locked) return; if (st[c[0]] < 9) { st[c[0]]++; paint(); onChange(); } };
+      minus.onclick = function () { if (st.locked) return; if (st[c[0]] > 0) { st[c[0]]--; paint(); onChange(); } };
+      var ctl = el('div', 'bten-ctl');
+      ctl.appendChild(minus); ctl.appendChild(val); ctl.appendChild(plus);
+      g.appendChild(ctl);
+      var blk = el('div', 'bten-blocks');
+      g.appendChild(blk);
+      groups.push({ k: c[0], val: val, blk: blk, g: g, i: i });
+      wrap.appendChild(g);
+    });
+    wrap.appendChild(total);
+    function paint() {
+      groups.forEach(function (gr) {
+        gr.val.textContent = st[gr.k];
+        fill(gr.blk, gr.k, st[gr.k]);
+        gr.g.classList.remove('ok', 'no');
+        if (st.locked) gr.g.classList.add(st[gr.k] === ans[gr.i] ? 'ok' : 'no');
+      });
+      total.textContent = 'العَدَدُ: ' + (st.h * 100 + st.t * 10 + st.u);
+    }
+    paint();
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0;
+        groups.forEach(function (gr) { if (st[gr.k] === ans[gr.i]) good++; });
+        return good / 3;
+      },
+      answered: function () { return st.h + st.t + st.u > 0; },
+      mark: function () { st.locked = true; paint(); },
+      fix: function () { return 'التَّفْكِيكُ: ' + ans[0] + ' مِئَةً وَ' + ans[1] + ' عَشَرَاتٍ وَ' + ans[2] + ' آحَادًا.'; }
+    };
+  };
+
   /* ---------- les mots sur une image numérotée (Période 2) ----------
      Une scène avec des pastilles numérotées ; pour chaque numéro l'élève
      choisit le mot juste dans une liste. */
@@ -1311,4 +1423,310 @@
       }
     };
   };
+
+  /* ---------------- hotspot : toucher une partie de l'image ----------------
+     b.img : une seule image ; b.regions : [{x,y,w,h,label,g?}] en % de l'image ;
+     b.answer : numero du GROUPE juste. Les regions qui partagent le meme g
+     sont toutes justes (deux canines, quatre dents de devant...). Sans g,
+     chaque region est son propre groupe. Un appui hors des regions ne compte
+     pas comme reponse. Note automatique (1 ou 0).                          */
+  R.hotspot = function (b, st, onChange) {
+    var wrap = el('div', 'hs-wrap');
+    var box = el('div', 'hs-box');
+    var img = el('img', 'hs-img');
+    img.src = b.img; img.alt = ''; img.draggable = false;
+    box.appendChild(img);
+    var list = b.regions || [];
+    function grp(i) { var r = list[i]; return (r && r.g != null) ? r.g : i; }
+    var regs = [];
+    list.forEach(function (r, i) {
+      var d = el('button', 'hs-region');
+      d.type = 'button';
+      d.style.left = r.x + '%';
+      d.style.top = r.y + '%';
+      d.style.width = r.w + '%';
+      d.style.height = r.h + '%';
+      if (r.label) d.setAttribute('aria-label', r.label);
+      d.onclick = function (e) {
+        if (st.locked) return;
+        if (e) { e.stopPropagation(); e.preventDefault(); }
+        st.pick = (st.pick === i) ? null : i;
+        paint(); onChange();
+      };
+      regs.push(d);
+      box.appendChild(d);
+    });
+    function paint() {
+      regs.forEach(function (d, i) { d.classList.toggle('sel', st.pick === i); });
+    }
+    box.onclick = function (e) {
+      if (st.locked) return;
+      if (e.target === img || e.target === box) { st.pick = null; paint(); onChange(); }
+    };
+    paint();
+    wrap.appendChild(box);
+    return {
+      el: wrap,
+      credit: function () { return (st.pick != null && grp(st.pick) === b.answer) ? 1 : 0; },
+      answered: function () { return st.pick != null; },
+      mark: function () {
+        st.locked = true;
+        regs.forEach(function (d, i) {
+          d.disabled = true;
+          if (grp(i) === b.answer) d.classList.add('ok');
+          else if (st.pick === i) d.classList.add('no');
+        });
+      },
+      fix: function () {
+        if (st.pick != null && grp(st.pick) === b.answer) return '';
+        var r = null;
+        list.forEach(function (x, i) { if (!r && grp(i) === b.answer) r = x; });
+        return (FR() ? 'Bonne reponse : ' : 'الْجَوَابُ: ') + (r ? (r.label || '') : '');
+      }
+    };
+  };
+
+  /* ---------------- tf : vrai / faux (صح / خطأ) ---------------- */
+  R.tf = function (b, st, onChange) {
+    var wrap = el('div', 'tf-wrap'), row = el('div', 'tf-row');
+    var fr = FR();
+    var opts = [
+      { v: true, label: fr ? 'VRAI' : 'صَحِيح', cls: 'tf-t', ico: '✓' },
+      { v: false, label: fr ? 'FAUX' : 'خَطَأ', cls: 'tf-f', ico: '✗' }
+    ];
+    var btns = [];
+    function ansTxt(v) { return v ? (fr ? 'VRAI' : 'صَحِيح') : (fr ? 'FAUX' : 'خَطَأ'); }
+    opts.forEach(function (o) {
+      var btn = el('button', 'tf-btn ' + o.cls);
+      btn.type = 'button';
+      btn.dir = 'rtl';
+      btn.appendChild(el('span', 'tf-ico', o.ico));
+      btn.appendChild(el('span', 'tf-lbl', o.label));
+      btn.dataset.v = o.v ? '1' : '0';
+      btn.onclick = function () {
+        if (st.locked) return;
+        st.value = o.v;
+        btns.forEach(function (x) { x.classList.toggle('sel', x === btn); });
+        onChange();
+      };
+      btns.push(btn);
+      row.appendChild(btn);
+    });
+    wrap.appendChild(row);
+    return {
+      el: wrap,
+      credit: function () { return st.value != null && (!!st.value === !!b.answer) ? 1 : 0; },
+      answered: function () { return st.value != null; },
+      mark: function (good) {
+        btns.forEach(function (x) {
+          var v = x.dataset.v === '1';
+          x.disabled = true;
+          x.classList.remove('sel');
+          if (v === !!b.answer) x.classList.add('ok');
+          else if (st.value != null && v === !!st.value) x.classList.add('no');
+        });
+      },
+      fix: function () {
+        if (st.value != null && (!!st.value === !!b.answer)) return '';
+        return (fr ? 'La bonne réponse : ' : 'الجواب الصحيح: ') + ansTxt(!!b.answer);
+      }
+    };
+  };
+
+  /* ---------------- jointcolor : colorier les articulations ----------------
+     b.img ; b.colors : noms des couleurs ; b.regions : [{x,y,w,h,label,answer}]
+     en % de l'image ; answer = nom de la couleur juste pour cette articulation. */
+  var JC = { 'الأَحْمَر': '#d63a3a', 'الأَزْرَق': '#2f6fd0', 'الأَخْضَر': '#2ea05a' };
+  function jcHex(c) { return JC[c] || '#888'; }
+  R.jointcolor = function (b, st, onChange) {
+    var wrap = el('div', 'jc-wrap');
+    var box = el('div', 'hs-box');
+    var img = el('img', 'hs-img');
+    img.src = b.img; img.alt = ''; img.draggable = false;
+    box.appendChild(img);
+    var list = b.regions || [];
+    var regs = [];
+    st.paint = st.paint || {};
+    list.forEach(function (r, i) {
+      var d = el('button', 'hs-region jc-region');
+      d.type = 'button';
+      d.style.left = r.x + '%'; d.style.top = r.y + '%';
+      d.style.width = r.w + '%'; d.style.height = r.h + '%';
+      if (r.label) d.setAttribute('aria-label', r.label);
+      d.onclick = function (e) {
+        if (st.locked) return;
+        if (e) { e.stopPropagation(); e.preventDefault(); }
+        if (!st.cur) return;
+        st.paint[i] = st.cur;
+        paint(); onChange();
+      };
+      regs.push(d); box.appendChild(d);
+    });
+    function paint() {
+      regs.forEach(function (d, i) {
+        var c = st.paint[i];
+        d.style.background = c ? jcHex(c) : '';
+        d.style.opacity = c ? '.72' : '';
+      });
+    }
+    var pal = el('div', 'clg-pal');
+    var sws = [];
+    (b.colors || []).forEach(function (c) {
+      var sw = el('button', 'clg-sw');
+      sw.type = 'button';
+      var dot = el('span', 'clg-dot');
+      dot.style.background = jcHex(c);
+      sw.appendChild(dot);
+      sw.appendChild(el('span', 'clg-name', c));
+      sw.onclick = function () {
+        if (st.locked) return;
+        st.cur = c;
+        sws.forEach(function (x) { x.sw.classList.toggle('sel', x.c === c); });
+      };
+      sws.push({ sw: sw, c: c });
+      pal.appendChild(sw);
+    });
+    wrap.appendChild(box);
+    wrap.appendChild(pal);
+    paint();
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0;
+        list.forEach(function (r, i) { if (st.paint[i] === r.answer) good++; });
+        return list.length ? good / list.length : 0;
+      },
+      answered: function () { return Object.keys(st.paint).length > 0; },
+      mark: function () {
+        st.locked = true;
+        regs.forEach(function (d, i) {
+          d.disabled = true;
+          d.classList.add(st.paint[i] === list[i].answer ? 'ok' : 'no');
+          if (st.paint[i] !== list[i].answer) d.style.background = jcHex(list[i].answer);
+        });
+      },
+      fix: function () {
+        var bad = [];
+        list.forEach(function (r, i) { if (st.paint[i] !== r.answer) bad.push(r.label + ' — ' + r.answer); });
+        if (!bad.length) return '';
+        return (FR() ? 'Couleurs : ' : 'الأَلْوان: ') + bad.join(' · ');
+      }
+    };
+  };
+
+  /* ---------------- jointarrow : relier un nom a un point de l'image ----------------
+     b.img ; b.labels : noms ; b.regions : [{x,y,w,h,label}] zones invisibles ;
+     b.answer : { nom: index de region } */
+  R.jointarrow = function (b, st, onChange) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var wrap = el('div', 'ja-wrap');
+    var box = el('div', 'hs-box ja-box');
+    var img = el('img', 'hs-img');
+    img.src = b.img; img.alt = ''; img.draggable = false;
+    box.appendChild(img);
+    var list = b.regions || [];
+    var regs = [];
+    st.pairs = st.pairs || {};
+    st.pick = st.pick || '';
+    function svgEl(tag, at) { var n = document.createElementNS(NS, tag); Object.keys(at).forEach(function (k) { n.setAttribute(k, at[k]); }); return n; }
+    var over = svgEl('svg', { 'class': 'ja-arrows' });
+    list.forEach(function (r, i) {
+      var d = el('button', 'hs-region ja-region');
+      d.type = 'button';
+      d.style.left = r.x + '%'; d.style.top = r.y + '%';
+      d.style.width = r.w + '%'; d.style.height = r.h + '%';
+      d.onclick = function (e) {
+        if (st.locked) return;
+        if (e) { e.stopPropagation(); e.preventDefault(); }
+        if (!st.pick) return;
+        Object.keys(st.pairs).forEach(function (k) { if (st.pairs[k] === i) delete st.pairs[k]; });
+        st.pairs[st.pick] = i;
+        st.pick = '';
+        names.forEach(function (x) { x.btn.classList.remove('pick'); });
+        draw(); onChange();
+      };
+      regs.push(d); box.appendChild(d);
+    });
+    var row = el('div', 'ja-names');
+    var names = [];
+    (b.labels || []).forEach(function (nm) {
+      var btn = el('button', 'joint-name', nm);
+      btn.type = 'button';
+      btn.onclick = function () {
+        if (st.locked) return;
+        st.pick = nm;
+        names.forEach(function (x) { x.btn.classList.toggle('pick', x.nm === nm); });
+      };
+      names.push({ nm: nm, btn: btn });
+      row.appendChild(btn);
+    });
+    wrap.appendChild(box);
+    wrap.appendChild(row);
+    wrap.appendChild(over);
+    function centre(node, host) {
+      var a = node.getBoundingClientRect(), h = host.getBoundingClientRect();
+      return { x: a.left - h.left + a.width / 2, y: a.top - h.top + a.height / 2 };
+    }
+    function draw() {
+      var hb = wrap.getBoundingClientRect();
+      over.setAttribute('viewBox', '0 0 ' + Math.max(1, hb.width) + ' ' + Math.max(1, hb.height));
+      over.style.width = hb.width + 'px';
+      over.style.height = hb.height + 'px';
+      over.style.left = '0px';
+      over.style.top = '0px';
+      while (over.firstChild) over.removeChild(over.firstChild);
+      Object.keys(st.pairs).forEach(function (nm) {
+        var nb = names.filter(function (x) { return x.nm === nm; })[0];
+        var rg = regs[st.pairs[nm]];
+        if (!nb || !rg) return;
+        var p1 = centre(nb.btn, wrap), p2 = centre(rg, wrap);
+        var ln = svgEl('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: '#0f2a5c', 'stroke-width': 3, 'stroke-linecap': 'round' });
+        over.appendChild(ln);
+        over.appendChild(svgEl('circle', { cx: p2.x, cy: p2.y, r: 6, fill: '#0f2a5c' }));
+      });
+    }
+    var t = setTimeout(draw, 60);
+    return {
+      el: wrap,
+      credit: function () {
+        var good = 0, tot = (b.labels || []).length;
+        (b.labels || []).forEach(function (nm) { if (st.pairs[nm] === (b.answer || {})[nm]) good++; });
+        return tot ? good / tot : 0;
+      },
+      answered: function () { return Object.keys(st.pairs).length > 0; },
+      mark: function () {
+        st.locked = true;
+        var lines = [].slice.call(over.querySelectorAll('line'));
+        var allOk = true;
+        (b.labels || []).forEach(function (nm) {
+          if (st.pairs[nm] !== (b.answer || {})[nm]) allOk = false;
+        });
+        lines.forEach(function (ln) { ln.setAttribute('stroke', allOk ? '#1e7d4f' : '#c0392b'); });
+        if (!allOk) {
+          /* montre la bonne liaison en vert */
+          var hb = wrap.getBoundingClientRect();
+          over.setAttribute('viewBox', '0 0 ' + Math.max(1, hb.width) + ' ' + Math.max(1, hb.height));
+          (b.labels || []).forEach(function (nm) {
+            var want = (b.answer || {})[nm];
+            if (st.pairs[nm] === want) return;
+            var nb = names.filter(function (x) { return x.nm === nm; })[0];
+            var rg = regs[want];
+            if (!nb || !rg) return;
+            var p1 = centre(nb.btn, wrap), p2 = centre(rg, wrap);
+            over.appendChild(svgEl('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: '#1e7d4f', 'stroke-width': 3, 'stroke-dasharray': '7 5', 'stroke-linecap': 'round' }));
+          });
+        }
+        names.forEach(function (x) { x.btn.disabled = true; x.btn.classList.remove('pick'); });
+      },
+      fix: function () {
+        var bad = (b.labels || []).filter(function (nm) { return st.pairs[nm] !== (b.answer || {})[nm]; });
+        if (!bad.length) return '';
+        return (FR() ? 'Relie : ' : 'الصَّواب: ') + bad.map(function (nm) {
+          var r = list[(b.answer || {})[nm]];
+          return nm + ' ← ' + ((r && r.label) || '');
+        }).join(' · ');
+      }
+    };
+  };
+
 })();

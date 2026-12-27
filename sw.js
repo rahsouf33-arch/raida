@@ -1,5 +1,5 @@
 /* رائدة — cache local seulement. Aucune requête réseau sortante. */
-const CACHE = 'raida-v30';
+const CACHE = 'raida-v31';
 const FILES = [
   './', './index.html', './manifest.json',
   './assets/css/app.css',
