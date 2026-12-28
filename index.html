@@ -3,16 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#6a3d9a">
+<meta name="theme-color" content="#2f9fae">
 <title>رائدة · نماذج روائز لستة مستويات ابتدائية</title>
 <meta name="description" content="نماذج روائز لستة مستويات ابتدائية: تصحيح آلي، نقطة على 10. تعمل بلا إنترنت.">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/sheet.css">
 </head>
 <body>
+<div id="dlbar" hidden>
+  <span class="dl-t">مجاني · بلا إعلانات · بلا إنترنت</span>
+  <a class="dl-b" href="raida.apk" download>⬇ تحميل التطبيق</a>
+</div>
 <main id="app" role="main"></main>
 
 <!-- content: one JSON file per subject, wrapped by build/build.py -->
@@ -40,6 +47,16 @@
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && !window.RAIDA_SINGLE) {
   navigator.serviceWorker.register('sw.js').catch(function () { });
 }
+</script>
+<script>
+/* site only: the download bar lives on the web page, never inside the app */
+(function () {
+  if (location.protocol.indexOf('http') !== 0) return;
+  var b = document.getElementById('dlbar');
+  if (!b) return;
+  b.hidden = false;
+  document.documentElement.style.setProperty('--dlbar-h', (b.offsetHeight || 34) + 'px');
+})();
 </script>
 </body>
 </html>

@@ -2,7 +2,7 @@
    version (page, numéro de version, données), le cache d'abord pour les
    images et la police : vite et hors ligne, sans jamais rester coincé
    sur une ancienne version. */
-const CACHE = 'raida-v44';
+const CACHE = 'raida-v45';
 const FILES = [
   './', './index.html', './manifest.json',
   './assets/css/app.css', './assets/css/sheet.css',
@@ -14,7 +14,8 @@ const FILES = [
   './data/arabic.data.js', './data/french.data.js', './data/science.data.js',
   './data/islamic.data.js', './data/math.data.js',
   './papers/raida-p3.html',
-  './icon-192.png', './icon-512.png', './apple-touch-icon.png'
+  './icon-192.png', './icon-512.png', './apple-touch-icon.png',
+  './favicon.ico', './favicon-16.png', './favicon-32.png'
 ];
 /* ce qui doit venir du réseau quand il est là : la page, la version, le
    code et les données. Le cache ne sert plus que hors ligne pour eux. */

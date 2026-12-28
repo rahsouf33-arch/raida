@@ -2376,8 +2376,28 @@ body.embed #app{padding-top:0!important}
 body.embed .q-num:empty{display:none!important}
 body.embed .wrap{padding-top:0!important}
 </style>
+<style id="dlbar-css">
+#dlbar{position:fixed;inset:0 0 auto 0;z-index:70;display:flex;align-items:center;gap:8px;
+  min-height:42px;padding:4px 10px;background:#0f2a5c;color:#fff;
+  border-bottom:2px solid #f2b705;box-shadow:0 2px 8px rgba(15,42,92,.28);
+  font-size:13px;font-weight:700;font-family:inherit;box-sizing:border-box}
+#dlbar[hidden]{display:none}
+#dlbar .dl-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+#dlbar .dl-b{flex:0 0 auto;background:#f2b705;color:#0f2a5c;border-radius:999px;
+  padding:7px 16px;font-weight:900;text-decoration:none;font-size:15px;line-height:1.35}
+body{padding-top:var(--dlbar-h,0px)}
+.top{top:var(--dlbar-h,0px)}
+.qbar{top:var(--dlbar-h,0px)}
+#appBack{top:calc(10px + var(--dlbar-h,0px))}
+@media print{#dlbar{display:none!important}body{padding-top:0!important}}
+</style>
 </head>
 <body>
+<div id="dlbar" hidden>
+  <span class="dl-t">مجاني · بلا إعلانات · بلا إنترنت</span>
+  <a class="dl-b" href="../raida.apk" download>⬇ تحميل التطبيق</a>
+</div>
+
 <header class="top">
 <button class="icon-btn" id="menu" type="button" aria-label="القائمة">☰</button>
 <div class="brand"><span class="dot">ر</span></div>
@@ -4497,6 +4517,18 @@ body.embed .wrap{padding-top:0!important}
   document.addEventListener('click', soon, true);
   if (window.ResizeObserver) { try { new ResizeObserver(soon).observe(document.documentElement); } catch (e) { } }
   setTimeout(report, 300); setTimeout(report, 1200);
+})();
+</script>
+<script>
+/* site only: the download bar never shows inside the app (file://) */
+(function () {
+  if (location.protocol.indexOf('http') !== 0) return;
+  if (window.self !== window.top) return;
+  if (/[?&]embed=1/.test(location.search)) return;
+  var b = document.getElementById('dlbar');
+  if (!b) return;
+  b.hidden = false;
+  document.documentElement.style.setProperty('--dlbar-h', (b.offsetHeight || 45) + 'px');
 })();
 </script>
 </body></html>

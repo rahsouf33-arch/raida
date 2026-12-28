@@ -61,6 +61,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
 
+        /* theme: the icon's teal on the status bar and the navigation bar */
+        getWindow().setStatusBarColor(0xFF2F9FAE);
+        getWindow().setNavigationBarColor(0xFF2F9FAE);
+
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
