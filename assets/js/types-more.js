@@ -1351,7 +1351,11 @@
   var CLG = {
     'rouge': '#c0392b', 'jaune': '#f2c14e', 'vert': '#4f9d4f', 'bleu': '#3f7fd0',
     'gris': '#9aa7b1', 'noir': '#333333', 'violet': '#7a4bd0', 'beige': '#e8d8b8',
-    'blanc': '#ffffff'
+    'blanc': '#ffffff',
+    /* الألوان بالعربية: نفس لوحة النشاط العلمي */
+    'أحمر': '#c94b3b', 'أخضر': '#4aa564', 'أزرق': '#2f6fb8', 'أصفر': '#f7cf4a',
+    'بني': '#9a6b4a', 'أبيض': '#ffffff', 'برتقالي': '#e8833a', 'أسود': '#333333',
+    'رمادي': '#9aa7b1', 'بنفسجي': '#7a4bd0', 'وردي': '#e06a9a'
   };
   R.colorie = function (b, st, onChange) {
     var wrap = el('div', 'clg');

@@ -833,6 +833,7 @@
   }
 
   /* ---------- header ---------- */
+  var LVL_LABEL = 'المستوى الثاني ابتدائي';
   function header(opts) {
     opts = opts || {};
     var top = el('div', 'top');
@@ -858,7 +859,7 @@
     }
     var prog = el('div', 'prog');
     prog.appendChild(el('b', null, 'المدرسة الرائدة'));
-    prog.appendChild(el('span', null, 'المستوى الثاني ابتدائي'));
+    prog.appendChild(el('span', null, LVL_LABEL));
     top.appendChild(prog);
     top.appendChild(el('div', 'spacer'));
     var who = store('raida.name');
@@ -975,16 +976,49 @@
 
   /* ---------- home ---------- */
   var STAGES = [
-    { n: 1, name: 'المرحلة الأولى', sub: 'نماذج جاهزة · خمس مواد', live: true },
-    { n: 2, name: 'المرحلة الثانية', sub: 'اللغة العربية · الرياضيات · النشاط العلمي · الفرنسية', live: true },
-    { n: 3, name: 'المرحلة الثالثة', sub: 'قريبا', live: false },
-    { n: 4, name: 'المرحلة الرابعة', sub: 'قريبا', live: false }
+    { n: 1, level: 2, name: 'المرحلة الأولى', sub: 'نماذج جاهزة · خمس مواد', live: true },
+    { n: 2, level: 2, name: 'المرحلة الثانية', sub: 'اللغة العربية · الرياضيات · النشاط العلمي · الفرنسية', live: true },
+    { n: 6, level: 3, name: 'المرحلة الأولى', sub: 'قريبا', live: false },
+    { n: 7, level: 3, name: 'المرحلة الثانية', sub: 'اللغة الفرنسية · اللغة العربية · الرياضيات', live: true, dataKey: 'stage3' },
+    { n: 8, level: 3, name: 'المرحلة الثالثة', sub: 'قريبا', live: false },
+    { n: 9, level: 3, name: 'المرحلة الرابعة', sub: 'قريبا', live: false },
+    { n: 10, level: 3, name: 'المرحلة الخامسة', sub: 'قريبا', live: false },
+    { n: 4, level: 2, name: 'المرحلة الرابعة', sub: 'قريبا', live: false },
+    { n: 5, level: 2, name: 'المرحلة الثالثة', sub: 'قريبا', live: false }
   ];
+
+  /* six levels ; each level lists its periods (STAGES) in display order */
+  var LEVELS = [
+    { n: 1, name: 'المستوى الأول', sub: 'قريبا', live: false, stages: [] },
+    { n: 2, name: 'المستوى الثاني', sub: 'خمس مواد · المراحل من الأولى إلى الرابعة', live: true, stages: [1, 2, 5, 4] },
+    { n: 3, name: 'المستوى الثالث', sub: 'المرحلة الثانية مفتوحة · الفرنسية والعربية والرياضيات', live: true, stages: [6, 7, 8, 9, 10] },
+    { n: 4, name: 'المستوى الرابع', sub: 'قريبا', live: false, stages: [] },
+    { n: 5, name: 'المستوى الخامس', sub: 'قريبا', live: false, stages: [] },
+    { n: 6, name: 'المستوى السادس', sub: 'قريبا', live: false, stages: [] }
+  ];
+
+  function stageMeta(n) {
+    for (var i = 0; i < STAGES.length; i++) if (STAGES[i].n === n) return STAGES[i];
+    return null;
+  }
+  function levelOf(n) {
+    var st = stageMeta(n);
+    return st ? st.level : 2;
+  }
+  function levelMeta(L) {
+    for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].n === L) return LEVELS[i];
+    return null;
+  }
+  function levelLabel(n) {
+    return levelOf(n) === 3 ? 'المستوى الثالث ابتدائي' : 'المستوى الثاني ابتدائي';
+  }
 
   function viewHome() {
     if (window.RAIDA_STOP_SPEAK) window.RAIDA_STOP_SPEAK();
+    LVL_LABEL = 'ستة مستويات';
     S.view = 'home';
     app.classList.remove('fr');
+    app.classList.remove('embed-model');
     document.documentElement.style.removeProperty('--accent');
     document.documentElement.style.removeProperty('--accent-soft');
     app.innerHTML = '';
@@ -1013,9 +1047,9 @@
     var hero = el('div', 'hero');
     hero.appendChild(el('h1', null, 'نماذج روائز'));
     var lvl = el('div', 'level');
-    lvl.innerHTML = 'المستوى الثاني <i>ابتدائي</i>';
+    lvl.innerHTML = 'ابتدائي';
     hero.appendChild(lvl);
-    hero.appendChild(el('p', null, 'اختر المرحلة، ثم المادة.'));
+    hero.appendChild(el('p', null, 'اختر المستوى، ثم المرحلة، ثم المادة.'));
     app.appendChild(hero);
     if (!store('raida.name') || S.editName) {
       app.classList.add('firstrun');
@@ -1024,28 +1058,23 @@
       app.classList.remove('firstrun');
     }
 
-    STAGES.forEach(function (st) {
-      var card = el('button', 'stage ' + (st.live ? 'on' : 'soon'));
-      card.type = 'button';
+    LEVELS.forEach(function (lv) {
+      var card = el(lv.live ? 'button' : 'div', 'stage ' + (lv.live ? 'on' : 'soon'));
+      if (lv.live) card.type = 'button';
       var head = el('div', 'st-head');
-      head.appendChild(el('div', 'st-num', String(st.n)));
+      head.appendChild(el('div', 'st-num', String(lv.n)));
       var txt = el('div');
-      txt.appendChild(el('div', 'st-title', st.name));
-      txt.appendChild(el('div', 'st-sub', st.live ? st.sub : 'ستُضاف نماذج هذه المرحلة في تحديث قادم'));
+      txt.appendChild(el('div', 'st-title', lv.name));
+      txt.appendChild(el('div', 'st-sub', lv.live ? lv.sub : 'ستُضاف نماذج هذا المستوى في تحديث قادم'));
       head.appendChild(txt);
       card.appendChild(head);
-      if (st.live) {
+      if (lv.live) {
         card.appendChild(el('div', 'go', 'افتح المواد ←'));
-        card.onclick = function () { location.hash = '#/stage/' + st.n; };
+        card.onclick = function () { location.hash = '#/lvl/' + lv.n; };
       } else {
         var badge = el('div', 'badge-soon', 'قريبا');
         head.insertBefore(badge, head.firstChild);
-        var promise = el('div', 'promise', 'نعمل عليها: نماذج هذه المرحلة ستصل في تحديث مجاني، بلا إعلانات وتبقى تعمل بلا إنترنت.');
-        card.appendChild(promise);
-        card.onclick = function () {
-          promise.style.outline = '3px solid var(--accent)';
-          setTimeout(function () { promise.style.outline = 'none'; }, 900);
-        };
+        card.appendChild(el('div', 'promise', 'نعمل عليه: نماذج هذا المستوى ستصل في تحديث مجاني، بلا إعلانات وتبقى تعمل بلا إنترنت.'));
       }
       app.appendChild(card);
     });
@@ -1110,35 +1139,109 @@
   }
 
   /* ---------- subject list (one stage) ---------- */
+  /* كل مرحلة كتبيّن على مفتاح ف البيانات: المرحلة 2 ديال المستوى الثالث
+     كتقرا stage3، والمراحل اللي قريبا ما عندها حتى مفتاح. */
+  function stageKey(n) {
+    var st = stageMeta(n);
+    if (st && st.dataKey) return st.dataKey;
+    if (n === 2) return 'stage2';
+    if (n === 3) return 'stage3';
+    return 'stage1';
+  }
   function stageModels(s, n) {
-    if (!n || n === 1) return s.models || [];
-    return (s.stage2 && s.stage2.models) || [];
+    var k = stageKey(n);
+    if (k === 'stage1') return s.models || [];
+    return (s[k] && s[k].models) || [];
   }
   function stageNote(s, n) {
-    if (!n || n === 1) return s.note || '';
-    return (s.stage2 && s.stage2.note) || '';
+    var k = stageKey(n);
+    if (k === 'stage1') return s.note || '';
+    return (s[k] && s[k].note) || '';
   }
   function sPath(n, sid) { return (!n || n === 1) ? '#/s/' + sid : '#/s' + n + '/' + sid; }
 
-  function viewStage(n) {
+  /* ---------- level screen: the periods of one level ---------- */
+  function viewLevel(L) {
     if (window.RAIDA_STOP_SPEAK) window.RAIDA_STOP_SPEAK();
-    n = n || 1;
-    S.view = 'stage';
-    S.stage = n;
+    var lv = levelMeta(L);
+    if (!lv || !lv.live) { location.hash = '#/'; return; }
+    if (lv.stages.length === 1) { location.hash = '#/stage/' + lv.stages[0]; return; }
+    LVL_LABEL = L === 3 ? 'المستوى الثالث ابتدائي' : 'المستوى الثاني ابتدائي';
+    S.view = 'level';
+    S.level = L;
     app.classList.remove('fr');
+    app.classList.remove('embed-model');
     document.documentElement.style.removeProperty('--accent');
     document.documentElement.style.removeProperty('--accent-soft');
     app.innerHTML = '';
     header({ back: '#/' });
     var hero = el('div', 'hero');
-    hero.appendChild(el('h1', null, n === 1 ? 'المرحلة الأولى' : 'المرحلة الثانية'));
+    hero.appendChild(el('h1', null, lv.name));
+    var lvBadge = el('div', 'level');
+    lvBadge.innerHTML = 'ابتدائي';
+    hero.appendChild(lvBadge);
+    hero.appendChild(el('p', null, 'اختر المرحلة، ثم المادة.'));
+    app.appendChild(hero);
+    lv.stages.forEach(function (sn, idx) {
+      var st = stageMeta(sn);
+      if (!st) return;
+      var card = el(st.live ? 'button' : 'div', 'stage ' + (st.live ? 'on' : 'soon'));
+      if (st.live) card.type = 'button';
+      var head = el('div', 'st-head');
+      head.appendChild(el('div', 'st-num', String(idx + 1)));
+      var txt = el('div');
+      txt.appendChild(el('div', 'st-title', st.name));
+      txt.appendChild(el('div', 'st-sub', st.live ? st.sub : 'ستُضاف نماذج هذه المرحلة في تحديث قادم'));
+      head.appendChild(txt);
+      card.appendChild(head);
+      if (st.live) {
+        card.appendChild(el('div', 'go', 'افتح المواد ←'));
+        card.onclick = function () { location.hash = '#/stage/' + st.n; };
+      } else {
+        var badge = el('div', 'badge-soon', 'قريبا');
+        head.insertBefore(badge, head.firstChild);
+        card.appendChild(el('div', 'promise', 'نعمل عليها: نماذج هذه المرحلة ستصل في تحديث مجاني، بلا إعلانات وتبقى تعمل بلا إنترنت.'));
+      }
+      app.appendChild(card);
+    });
+  }
+
+  function viewStage(n) {
+    if (window.RAIDA_STOP_SPEAK) window.RAIDA_STOP_SPEAK();
+    n = n || 1;
+    var meta = stageMeta(n);
+    if (!meta) { location.hash = '#/'; return; }
+    if (!meta.live) { location.hash = '#/lvl/' + meta.level; return; }
+    var lv = levelMeta(meta.level);
+    var stageBack = (lv && lv.stages.length === 1) ? '#/' : '#/lvl/' + meta.level;
+    LVL_LABEL = levelLabel(n);
+    S.view = 'stage';
+    S.stage = n;
+    app.classList.remove('fr');
+    app.classList.remove('embed-model');
+    document.documentElement.style.removeProperty('--accent');
+    document.documentElement.style.removeProperty('--accent-soft');
+    app.innerHTML = '';
+    header({ back: stageBack });
+    var hero = el('div', 'hero');
+    hero.appendChild(el('h1', null, meta.name));
     var lv2 = el('div', 'level');
-    lv2.innerHTML = 'المستوى الثاني <i>ابتدائي</i>';
+    lv2.innerHTML = (meta.level === 3 ? 'المستوى الثالث' : 'المستوى الثاني') + ' <i>ابتدائي</i>';
     hero.appendChild(lv2);
     hero.appendChild(el('p', null, n === 1 ? 'خمس مواد · تصحيح آلي · نقطة على 10'
+      : stageKey(n) === 'stage3' ? 'الفرنسية والعربية والرياضيات · والإسلامية والعلمي قريبا'
       : 'أربع مواد · تصحيح فوري · نقطة على 10'));
     app.appendChild(hero);
-    ORDER.forEach(function (sid) {
+    /* المرحلة الثانية ديال المستوى الثالث: المواد المفتوحة أولا، واللي قريبا من بعدها */
+    var stageList = ORDER;
+    if (stageKey(n) === 'stage3') {
+      stageList = ORDER.slice().sort(function (a, b) {
+        var oa = stageModels(DATA[a], n).length ? 0 : 1;
+        var ob = stageModels(DATA[b], n).length ? 0 : 1;
+        return oa - ob;
+      });
+    }
+    stageList.forEach(function (sid) {
       var s = DATA[sid];
       var list = stageModels(s, n);
       var b = el('button', 'subject' + (list.length ? '' : ' soon'));
@@ -1183,12 +1286,14 @@
     if (window.RAIDA_STOP_SPEAK) window.RAIDA_STOP_SPEAK();
     var s = DATA[sid];
     var n = S.stage || 1;
+    LVL_LABEL = levelLabel(n);
     var list = stageModels(s, n);
     if (!s) { location.hash = '#/stage/' + n; return; }
     S.view = 'subject';
     S.subject = s;
     app.classList.toggle('fr', s.lang === 'fr');
     app.classList.toggle('sci', sid === 'science');
+    app.classList.remove('embed-model');
     app.innerHTML = '';
     header({ back: '#/stage/' + n });
     document.documentElement.style.setProperty('--accent', s.accent);
@@ -1232,6 +1337,7 @@
     var s = DATA[sid];
     var n = S.stage || 1;
     var list = s ? stageModels(s, n) : [];
+    LVL_LABEL = levelLabel(n);
     if (!s || !list[mi]) { location.hash = s ? sPath(n, sid) : '#/stage/' + n; return; }
     var m = list[mi];
     /* ورقة جاهزة (نسخة الورقة أو نموذج ملوّن): صفحة مستقلة داخل التطبيق،
@@ -1242,6 +1348,7 @@
     app.classList.toggle('fr', s.lang === 'fr');
     app.classList.toggle('sci', sid === 'science');
     S.model = m;
+    app.classList.toggle('embed-model', !!m.embed);
     S.checked = false;
     S.review = false;
     S.live = [];
@@ -1249,7 +1356,7 @@
     app.innerHTML = '';
     /* bande des modeles : epinglee avec la barre, un chiffre par modele.
        seulement pour l'arabe : les autres matieres gardent leur ecran. */
-    var strip = sid === 'arabic' ? el('div') : null;
+    var strip = (sid === 'arabic' || stageKey(n) === 'stage3') ? el('div') : null;
     if (strip) {
     var lastGroup = null;
     list.forEach(function (mm, i) {
@@ -1262,7 +1369,7 @@
       strip.appendChild(c);
     });
     }
-    header({ back: sPath(n, sid), home: sid === 'arabic' });
+    header({ back: sPath(n, sid), home: sid === 'arabic' && stageKey(n) !== 'stage3' });
     if (strip) {
       /* la bande defile avec la page, elle ne reste pas collee en haut */
       strip.classList.add('mstrip');
@@ -1286,11 +1393,14 @@
     tt.appendChild(el('div', 'rh-title', m.title));
     tt.appendChild(el('div', 'rh-sub', m.subtitle || s.name));
     top.appendChild(tt);
-    var pbtn = el('button', 'rh-print', fr ? '🖨️ Imprimer A4' : '🖨️ طبع A4');
-    pbtn.type = 'button';
-    pbtn.onclick = function () { printModel(sid, mi); };
-    top.appendChild(pbtn);
+    if (!m.embed) {
+      var pbtn = el('button', 'rh-print', fr ? '🖨️ Imprimer A4' : '🖨️ طبع A4');
+      pbtn.type = 'button';
+      pbtn.onclick = function () { printModel(sid, mi); };
+      top.appendChild(pbtn);
+    }
     head.appendChild(top);
+    if (m.embed) head.style.display = 'none';
     var prog = el('div', 'progress');
     var fill = el('i');
     prog.appendChild(fill);
@@ -1486,6 +1596,7 @@
     m.sections.forEach(function (sec, si) {
       window.RAIDA_SEC = sec;   /* le rendu d'un item peut dependre de sa section */
       var shead = el('div', 'section-head');
+      if (m.embed) shead.style.display = 'none';
       shead.appendChild(el('span', 'code', sec.code || ''));
       shead.appendChild(el('span', 'ttl', sec.title || ''));
       if (!m.nomarks) shead.appendChild(el('span', 'pts', fmt(sec.points) + (fr ? (sec.points > 1 ? ' pts' : ' pt') : ' نقطة')));
@@ -2793,10 +2904,33 @@
     });
   }
 
+  /* un modele «ورقة» s'imprime depuis sa feuille, pas depuis le gabarit A4 :
+     la feuille a deja ses pages, son entete et ses lignes d'ecriture. */
+  function waraqaSheet(sid, mi) {
+    var m = stageModels(DATA[sid], S.stage || 1)[mi];
+    if (!m || !m.sections) return null;
+    var blk = null, n = 0;
+    m.sections.forEach(function (sec) {
+      (sec.blocks || []).forEach(function (b) { if (b.t === 'waraqa') { blk = b; n++; } });
+    });
+    if (!blk || n !== 1) return null;
+    var api = (window.RAIDA_WQ || {})[blk.id];
+    if (api && api.printDoc) { var d = api.printDoc(); if (d) return d; }
+    if (window.RAIDA_TYPES && window.RAIDA_TYPES.waraqaDoc) return window.RAIDA_TYPES.waraqaDoc(blk);
+    return null;
+  }
+
   function printModel(sid, mi) {
     if (window.RAIDA_STOP_SPEAK) window.RAIDA_STOP_SPEAK();
     window.RAIDA_LANG = (DATA[sid] && DATA[sid].lang === 'fr') ? 'fr' : 'ar';
     var br = printBridge();
+    var wqdoc = waraqaSheet(sid, mi);
+    if (br && wqdoc) {
+      var m0 = stageModels(DATA[sid], S.stage || 1)[mi];
+      var nm = 'raida-' + ((m0 && m0.id) || 'modele') + '.pdf';
+      try { br.print(wqdoc, nm); } catch (e) { }
+      return Promise.resolve(nm);
+    }
     if (!br && !window.html2pdf) {
       note('الطباعة غير متاحة في هذه النسخة.');
       return Promise.resolve(null);
@@ -2912,6 +3046,7 @@
     var h = (location.hash || '#/').replace(/^#/, '');
     var parts = h.split('/').filter(Boolean);
     var sm = /^s(\d*)$/.exec(parts[0] || '');
+    if (parts[0] === 'lvl') { viewLevel(parseInt(parts[1], 10) || 2); return; }
     if (parts[0] === 'stage') { viewStage(parseInt(parts[1], 10) || 1); return; }
     if (sm && parts[1]) {
       S.stage = sm[1] ? parseInt(sm[1], 10) : 1;

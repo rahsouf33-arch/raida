@@ -1326,3 +1326,36 @@ body.a4-mode .top{display:none !important}
 .bten-total{flex:1 1 100%;text-align:center;font-weight:700;color:#0f2a5c;font-size:15px}
 .bten-opts{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
 .bten-read{flex:1 1 100%;display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+
+/* ---------- نوع embed : صفحة مستقلة كاملة (المستوى الثالث) ---------- */
+.embed-wrap{margin:0;padding:0;width:100%}
+.embed-model .embed-wrap{width:calc(100% + 28px);margin-left:-14px;margin-right:-14px}
+.embed-bar{display:flex;align-items:center;gap:8px;padding:3px 12px 5px;min-height:32px}
+.embed-lbl{flex:1;min-width:0;font-size:.8rem;font-weight:800;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.embed-note{flex:none;font-size:.72rem;color:var(--muted);font-weight:700}
+.embed-print{flex:none;background:#fff;border:1.5px solid var(--line);border-radius:10px;
+  padding:5px 10px;font:inherit;font-size:.76rem;font-weight:800;color:var(--ink);cursor:pointer}
+.embed-print:disabled{opacity:.55}
+.embed-frame{display:block;width:100%;height:calc(100vh - 156px);min-height:520px;border:0;background:#fff}
+/* نموذج مضمّن: بلا كارت وبلا هوامش، المحتوى كياخد العرض كامل */
+.embed-model .q-card,.embed-model .q-body,.embed-model .sec,.embed-model .section{
+  padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;
+  background:transparent!important;border-radius:0!important}
+.embed-model .q-head{padding:2px 12px 4px!important;margin:0!important;border-bottom:1px solid var(--line)!important}
+.embed-model .q-head .q-say{min-width:38px;min-height:34px;padding:0 8px}
+.embed-model .q-head .embed-print{margin-inline-start:auto}
+.embed-model .embed-bar{border-bottom:1px solid var(--line);margin:0 0 2px}
+@media print{.embed-model .embed-bar{display:none}}
+@media print{.embed-frame{height:auto;min-height:0}}
+
+/* ---- glossaire en images (fiches de leçon) + tableaux de résumé ---- */
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:6px 0}
+.gloss .gr{display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff;
+  border:1.5px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center}
+.gloss .gr img{width:100%;max-width:92px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.gloss .gr b{font-size:.78rem;line-height:1.3}
+.gloss .gr i{font-size:.7rem;color:var(--muted);font-style:normal;line-height:1.3}
+table.sumt{width:100%;border-collapse:collapse;margin:6px 0;font-size:.88rem;background:#fff}
+table.sumt th,table.sumt td{border:1px solid var(--line);padding:6px 8px;text-align:right;line-height:1.5}
+table.sumt th{background:var(--navy-soft);font-weight:800}
