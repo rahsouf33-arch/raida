@@ -1339,7 +1339,7 @@
       card.onclick = function () { location.hash = sPath(n, sid) + '/m/' + i; };
       return card;
     }
-    if (stObj.folds) {
+    if (true) {   /* الأقسام القابلة للفتح فكل مادة وكل مستوى */
       S.fold = S.fold || {};
       var rendered = 0;
       FOLD.forEach(function (sec, si) {
@@ -1347,8 +1347,7 @@
         list.forEach(function (m, i) { if (secOf(m) === sec.k) inside.push({ m: m, i: i }); });
         if (!inside.length) return;
         var key = sid + '|' + n + '|' + sec.k;
-        var open = S.fold[key];
-        if (open === undefined) open = rendered === 0;
+        var open = S.fold[key] === true;   /* مسدود فكل مرة، وكيتحل غير بالضغط */
         rendered++;
         var box = el('div', 'fold' + (open ? ' on' : ''));
         var head = el('button', 'fold-head');
