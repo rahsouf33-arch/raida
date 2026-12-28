@@ -991,7 +991,7 @@
   var LEVELS = [
     { n: 1, name: 'المستوى الأول', sub: 'قريبا', live: false, stages: [] },
     { n: 2, name: 'المستوى الثاني', sub: 'خمس مواد · المراحل من الأولى إلى الرابعة', live: true, stages: [1, 2, 5, 4] },
-    { n: 3, name: 'المستوى الثالث', sub: 'المرحلة الثانية مفتوحة · الفرنسية والعربية والرياضيات', live: true, stages: [6, 7, 8, 9, 10] },
+    { n: 3, name: 'المستوى الثالث', sub: 'المرحلة الثانية مفتوحة · أربع مواد جاهزة', live: true, stages: [6, 7, 8, 9, 10] },
     { n: 4, name: 'المستوى الرابع', sub: 'قريبا', live: false, stages: [] },
     { n: 5, name: 'المستوى الخامس', sub: 'قريبا', live: false, stages: [] },
     { n: 6, name: 'المستوى السادس', sub: 'قريبا', live: false, stages: [] }
@@ -1148,6 +1148,11 @@
     if (n === 3) return 'stage3';
     return 'stage1';
   }
+  function stageObj(s, n) {
+    var k = stageKey(n);
+    if (k === 'stage1') return s;
+    return s[k] || null;
+  }
   function stageModels(s, n) {
     var k = stageKey(n);
     if (k === 'stage1') return s.models || [];
@@ -1229,7 +1234,7 @@
     lv2.innerHTML = (meta.level === 3 ? 'المستوى الثالث' : 'المستوى الثاني') + ' <i>ابتدائي</i>';
     hero.appendChild(lv2);
     hero.appendChild(el('p', null, n === 1 ? 'خمس مواد · تصحيح آلي · نقطة على 10'
-      : stageKey(n) === 'stage3' ? 'الفرنسية والعربية والرياضيات · والإسلامية والعلمي قريبا'
+      : stageKey(n) === 'stage3' ? 'العربية والفرنسية والرياضيات والعلمي · والإسلامية قريبا'
       : 'أربع مواد · تصحيح فوري · نقطة على 10'));
     app.appendChild(hero);
     /* المرحلة الثانية ديال المستوى الثالث: المواد المفتوحة أولا، واللي قريبا من بعدها */
@@ -1303,6 +1308,68 @@
     hero.appendChild(el('p', null, list.length + ' نماذج · اضغط على نموذج لتبدأ'));
     app.appendChild(hero);
 
+    /* ثلاثة أقسام قابلة للفتح والغلق (بحال الملف المستقل): الملخص · تمارين الدروس · نماذج الروائز */
+    var stObj = stageObj(s, n) || {};
+    var FOLD = [
+      { k: 'sum', label: 'ملخص المرحلة الثانية' },
+      { k: 'lessons', label: 'تمارين الدروس' },
+      { k: 'exams', label: 'نماذج الروائز' }
+    ];
+    function secOf(m) {
+      if (m.sec) return m.sec;
+      if (m.paper) return 'exams';          /* نسخة الورقة ونماذج الروائز */
+      if (String(m.num) === '★') return 'sum';
+      if (/جامع/.test(m.title || '')) return 'exams';
+      return 'lessons';
+    }
+    function tile(m, i) {
+      var card = el('button', 'model-card');
+      card.type = 'button';
+      card.appendChild(el('div', 'm-num', String(m.num || (i + 1))));
+      var txt = el('div');
+      txt.appendChild(el('div', 'm-title', m.title));
+      txt.appendChild(el('div', 'm-meta', m.subtitle || ''));
+      card.appendChild(txt);
+      var b = best(sid, m.id);
+      if (b != null && !m.nomarks) {
+        var mb = el('div', 'm-best', '🏅 ');
+        mb.appendChild(num(fmt(b) + '/10'));
+        card.appendChild(mb);
+      }
+      card.onclick = function () { location.hash = sPath(n, sid) + '/m/' + i; };
+      return card;
+    }
+    if (stObj.folds) {
+      S.fold = S.fold || {};
+      var rendered = 0;
+      FOLD.forEach(function (sec, si) {
+        var inside = [];
+        list.forEach(function (m, i) { if (secOf(m) === sec.k) inside.push({ m: m, i: i }); });
+        if (!inside.length) return;
+        var key = sid + '|' + n + '|' + sec.k;
+        var open = S.fold[key];
+        if (open === undefined) open = rendered === 0;
+        rendered++;
+        var box = el('div', 'fold' + (open ? ' on' : ''));
+        var head = el('button', 'fold-head');
+        head.type = 'button';
+        var abox = el('span', 'fold-a');
+        abox.appendChild(el('span', 'fold-a-i', '▾'));
+        head.appendChild(abox);
+        head.appendChild(el('span', 'fold-t', sec.label));
+        head.appendChild(el('span', 'fold-n', String(inside.length)));
+        head.onclick = function () {
+          var nowOpen = !box.classList.contains('on');
+          box.classList.toggle('on', nowOpen);
+          S.fold[key] = nowOpen;
+        };
+        box.appendChild(head);
+        var bodyBox = el('div', 'fold-body');
+        inside.forEach(function (it) { bodyBox.appendChild(tile(it.m, it.i)); });
+        box.appendChild(bodyBox);
+        app.appendChild(box);
+      });
+    } else {
     var groups = [];
     list.forEach(function (m, i) {
       var g = m.group || 'نماذج';
@@ -1312,23 +1379,10 @@
       app.appendChild(el('div', 'group-title', g));
       list.forEach(function (m, i) {
         if ((m.group || 'نماذج') !== g) return;
-        var card = el('button', 'model-card');
-        card.type = 'button';
-        card.appendChild(el('div', 'm-num', String(m.num || (i + 1))));
-        var txt = el('div');
-        txt.appendChild(el('div', 'm-title', m.title));
-        txt.appendChild(el('div', 'm-meta', m.subtitle || ''));
-        card.appendChild(txt);
-        var b = best(sid, m.id);
-        if (b != null && !m.nomarks) {
-          var mb = el('div', 'm-best', '🏅 ');
-          mb.appendChild(num(fmt(b) + '/10'));
-          card.appendChild(mb);
-        }
-        card.onclick = function () { location.hash = sPath(n, sid) + '/m/' + i; };
-        app.appendChild(card);
+        app.appendChild(tile(m, i));
       });
     });
+    }
   }
 
   /* ---------- model runner ---------- */

@@ -2,7 +2,7 @@
    version (page, numéro de version, données), le cache d'abord pour les
    images et la police : vite et hors ligne, sans jamais rester coincé
    sur une ancienne version. */
-const CACHE = 'raida-v43';
+const CACHE = 'raida-v44';
 const FILES = [
   './', './index.html', './manifest.json',
   './assets/css/app.css', './assets/css/sheet.css',

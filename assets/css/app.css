@@ -1359,3 +1359,20 @@ body.a4-mode .top{display:none !important}
 table.sumt{width:100%;border-collapse:collapse;margin:6px 0;font-size:.88rem;background:#fff}
 table.sumt th,table.sumt td{border:1px solid var(--line);padding:6px 8px;text-align:right;line-height:1.5}
 table.sumt th{background:var(--navy-soft);font-weight:800}
+
+/* ---- sections repliables de la page matière (▾) ---- */
+.fold{margin:10px 0;background:var(--card);border:2px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;box-shadow:var(--shadow)}
+.fold-head{display:flex;align-items:center;gap:10px;width:100%;padding:15px 14px;background:transparent;
+  border:0;font:inherit;font-weight:800;color:var(--ink);cursor:pointer;text-align:right}
+.fold-head .fold-t{flex:1;font-size:1.05rem}
+.fold-head .fold-n{font-size:.78rem;background:var(--navy-soft);color:var(--navy);border-radius:999px;padding:3px 10px;font-weight:800}
+.fold-head .fold-a{flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+  width:2.5rem;height:2.5rem;border:2px solid var(--accent,var(--navy));border-radius:10px;
+  color:var(--accent,var(--navy));background:transparent}
+.fold-head .fold-a .fold-a-i{display:block;font-size:1.45rem;line-height:1;font-weight:900;transition:transform .18s ease}
+.fold.on .fold-head .fold-a .fold-a-i{transform:rotate(180deg)}
+.fold-body{display:none;padding:0}
+.fold.on .fold-body{display:block}
+.fold .model-card{border:0;border-radius:0;box-shadow:none;background:transparent;margin:0;
+  padding:14px 16px;border-top:1px solid var(--line);min-height:0}
