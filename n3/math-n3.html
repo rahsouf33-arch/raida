@@ -2653,14 +2653,27 @@ body{padding-top:var(--dlbar-h,0px)}
   function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function sum(list, k) { return list.reduce(function (a, e) { return a + e[k]; }, 0); }
-  var canSpeak = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+  /* الصوت: نفس صوت التطبيق أولا (الجسر الأصلي)، والصوت ديال المتصفح غير كحل أخير */
+  function appVoice(t, lang) {
+    t = String(t);
+    try { if (window.parent && window.parent !== window && typeof window.parent.RAIDA_SPEAK === 'function') { window.parent.RAIDA_SPEAK(t, lang); return true; } } catch (e) { }
+    var api = window.RaidaTTS || window.AndroidTTS || window.Android || window.NativeTTS;
+    try { if (api && typeof api.speak === 'function') { if (api.speak(t, lang === 'fr' ? 'fr-FR' : 'ar-SA') !== false) return true; } } catch (e) { }
+    return false;
+  }
+  var canSpeak = !!(window.RaidaTTS || window.AndroidTTS || window.Android || window.NativeTTS)
+    || (('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window));
   function speakFr(t) {
+    if (t == null || t === '') return;
+    if (appVoice(t, 'fr')) return;
     if (!canSpeak) return;
-    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = .85; speechSynthesis.speak(u); } catch (e) { }
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(String(t)); u.lang = 'fr-FR'; u.rate = .85; speechSynthesis.speak(u); } catch (e) { }
   }
   function speak(t) {
+    if (t == null || t === '') return;
+    if (appVoice(t, 'ar')) return;
     if (!canSpeak) return;
-    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = 'ar-SA'; u.rate = .9; speechSynthesis.speak(u); } catch (e) { }
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(String(t)); u.lang = 'ar-SA'; u.rate = .9; speechSynthesis.speak(u); } catch (e) { }
   }
 
   /* ---------- الصورة المكبّرة ---------- */

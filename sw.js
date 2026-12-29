@@ -2,14 +2,15 @@
    version (page, numéro de version, données), le cache d'abord pour les
    images et la police : vite et hors ligne, sans jamais rester coincé
    sur une ancienne version. */
-const CACHE = 'raida-v46';
+const CACHE = 'raida-v47';
 const FILES = [
   './', './index.html', './manifest.json',
   './assets/css/app.css', './assets/css/sheet.css',
   './assets/js/types-core.js', './assets/js/types-more.js',
   './assets/js/types-arabic.js', './assets/js/types-arrow.js',
   './assets/js/types-math.js', './assets/js/types-sheet.js',
-  './assets/js/types-lesson2.js', './assets/js/engine.js',
+  './assets/js/types-lesson2.js', './assets/js/types-waraqa.js',
+  './assets/js/types-embed.js', './assets/js/engine.js',
   './assets/vendor/html2pdf.bundle.min.js',
   './data/arabic.data.js', './data/french.data.js', './data/science.data.js',
   './data/islamic.data.js', './data/math.data.js',

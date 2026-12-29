@@ -1720,7 +1720,9 @@
           }
           window.RAIDA_SPEAK(spoken, b.lang || s.lang || 'ar');
         };
-        if (!(fr0 && !frInstr)) qh.appendChild(sp);
+        /* une feuille «ورقة» a ses propres boutons d'ecoute : pas de second
+           haut-parleur muet au-dessus d'elle */
+        if (!(fr0 && !frInstr) && b.t !== 'waraqa') qh.appendChild(sp);
         var head = headPrompt
           ? { prompt: headPrompt, prompt_note: b.prompt_note, dir: b.dir }
           : b;
