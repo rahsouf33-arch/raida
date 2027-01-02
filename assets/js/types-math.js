@@ -39,9 +39,9 @@
     var wrap = el('div', 'q-card-inner');
     var A = String(b.a), B = String(b.b), res = String(b.answer);
     var n = Math.max(A.length, B.length, res.length);
-    var box = el('div', 'vop');
+    var box = el('div', 'vop vop-n' + Math.min(n, 6));
     box.dir = 'ltr';
-    box.style.gridTemplateColumns = '34px repeat(' + n + ', 46px)';
+    box.style.gridTemplateColumns = 'var(--vops,34px) repeat(' + n + ', var(--vopw,46px))';
     function cell(cls, txt) { return el('span', cls || 'c-d', txt == null ? '' : txt); }
     /* retenues : une case au-dessus de chaque colonne, sauf celle des unites */
     var carryRow = el('div', 'ln');
@@ -104,7 +104,7 @@
       });
     }
     box.appendChild(lineA);
-    box.appendChild(line(B, b.op === '+' ? '+' : '\u2212'));
+    box.appendChild(line(B, b.op === '+' ? '+' : (b.op === '\u00D7' || b.op === 'x' || b.op === '*') ? '\u00D7' : '\u2212'));
     box.appendChild(el('div', 'c-rule'));
     var ansLine = el('div', 'ln');
     ansLine.appendChild(cell('c-sign'));
@@ -130,7 +130,7 @@
     /* la retenue se lit dans la colonne qui la recoit : celle de droite
        produit, celle de gauche l'ecrit. */
     var cin = new Array(n);
-    var isAdd = b.op !== '\u2212' && b.op !== '-';
+    var isAdd = b.op === '+';
     if (isAdd) {
       var pa = String(A).padStart(n, ' '), pb = String(B).padStart(n, ' ');
       var cy = 0;
@@ -597,7 +597,7 @@
     }
     grid.appendChild(carry);
     rows.a = row('ra');
-    rows.b = row('rb', b.op === '+' ? '+' : '−');
+    rows.b = row('rb', b.op === '+' ? '+' : (b.op === '×' || b.op === 'x') ? '×' : '−');
     rows.b.ln.style.borderTop = '3px solid currentColor';
     rows.b.ln.style.paddingTop = '4px';
     rows.r = row('rr');
@@ -631,7 +631,7 @@
         rows.r.inputs.forEach(function (inp, i) { inp.disabled = true; inp.value = String(b.answer).padStart(n, ' ')[i].trim(); });
         grid.classList.add(allOk() ? 'ok' : 'no');
       },
-      fix: function () { return allOk() ? '' : 'الجواب: ' + b.a + ' ' + (b.op === '+' ? '+' : '−') + ' ' + b.b + ' = ' + b.answer; }
+      fix: function () { return allOk() ? '' : 'الجواب: ' + b.a + ' ' + (b.op === '+' ? '+' : (b.op === '×' || b.op === 'x') ? '×' : '−') + ' ' + b.b + ' = ' + b.answer; }
     };
     return R.numUI(instV, [{ inputs: rows.r.inputs, answer: String(b.answer) }], st, onChange);
   };
@@ -1455,43 +1455,38 @@
     var wrap = el('div', 'cmp');
     var row = el('div', 'cmp-row');
     row.appendChild(el('span', 'cmp-num', String(b.left)));
-    var box = el('div', 'cmp-box', '؟');
+    var box = el('button', 'cmp-box' + (st.value ? ' filled' : ''), st.value || '؟');
+    box.type = 'button'; box.dir = 'ltr';
+    box.setAttribute('aria-label', 'خانة المقارنة — حدّدها ثم اضغط العلامة في الأعلى');
     row.appendChild(box);
     row.appendChild(el('span', 'cmp-num', String(b.right)));
     wrap.appendChild(row);
-    var opts = el('div', 'cmp-opts');
-    var btns = [];
     var answer = b.left < b.right ? '<' : b.left > b.right ? '>' : '=';
-    ['<', '=', '>'].forEach(function (sym) {
-      var btn = el('button', 'cmp-sym', sym);
-      btn.type = 'button';
-      btn.dir = 'ltr';
-      btn.dataset.value = sym;
-      btn.onclick = function () {
+    /* علامات = < > مرة واحدة في شريط التمرين، لا في كل سؤال */
+    var slot = {
+      box: box,
+      value: function () { return st.value; },
+      locked: function () { return !!st.locked; },
+      set: function (sym) {
         if (st.locked) return;
         st.value = sym;
         box.textContent = sym;
         box.classList.add('filled');
-        btns.forEach(function (x) { x.classList.toggle('sel', x === btn); });
         onChange();
-      };
-      btns.push(btn);
-      opts.appendChild(btn);
-    });
-    wrap.appendChild(opts);
+      }
+    };
+    box.onclick = function () { if (!st.locked && R.cmpActivate) R.cmpActivate(slot); };
+    if (R.cmpRegister) R.cmpRegister(slot);
     return {
       el: wrap,
       credit: function () { return st.value === answer ? 1 : 0; },
       answered: function () { return st.value != null; },
       mark: function () {
         st.locked = true;
-        btns.forEach(function (x) {
-          x.disabled = true;
-          if (x.dataset.value === answer) x.classList.add('ok');
-          else if (x.dataset.value === st.value) x.classList.add('no');
-        });
+        box.disabled = true;
         box.textContent = answer;
-        box.classList.add(answer === st.value ? 'ok' : 'no');
+        box.classList.remove('active');
+        box.classList.add('filled', answer === st.value ? 'ok' : 'no');
       },
       fix: function () { return st.value === answer ? '' : '\u0627\u0644\u0631\u0645\u0632: ' + answer; }
     };

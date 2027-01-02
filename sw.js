@@ -2,19 +2,19 @@
    version (page, numéro de version, données), le cache d'abord pour les
    images et la police : vite et hors ligne, sans jamais rester coincé
    sur une ancienne version. */
-const CACHE = 'raida-v47';
+const CACHE = 'raida-v55';
 const FILES = [
   './', './index.html', './manifest.json',
   './assets/css/app.css', './assets/css/sheet.css',
   './assets/js/types-core.js', './assets/js/types-more.js',
-  './assets/js/types-arabic.js', './assets/js/types-arrow.js',
+  './assets/js/types-arabic.js', './assets/js/types-arrow.js', './assets/js/types-l4m.js',
   './assets/js/types-math.js', './assets/js/types-sheet.js',
   './assets/js/types-lesson2.js', './assets/js/types-waraqa.js',
   './assets/js/types-embed.js', './assets/js/engine.js',
   './assets/vendor/html2pdf.bundle.min.js',
   './data/arabic.data.js', './data/french.data.js', './data/science.data.js',
-  './data/islamic.data.js', './data/math.data.js',
-  './papers/raida-p3.html',
+  './data/islamic.data.js', './data/math.data.js', './data/l4.data.js', './data/l4m.data.js', './data/l4a.data.js', './data/l4i.data.js', './data/l4s.data.js', './data/l4sci.data.js',
+  './papers/raida-p3.html', './papers/l4-mth.html',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   './favicon.ico', './favicon-16.png', './favicon-32.png'
 ];

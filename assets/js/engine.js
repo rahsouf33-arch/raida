@@ -22,12 +22,14 @@
     french: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M8.5 21h7M12 7l-3 14M12 7l3 14M9.5 14h5"/></svg>',
     math: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4.5" y="3" width="15" height="18" rx="2.5"/><rect x="7.5" y="6" width="9" height="3.6" rx="1"/><circle cx="8.6" cy="13" r="1"/><circle cx="12" cy="13" r="1"/><circle cx="15.4" cy="13" r="1"/><circle cx="8.6" cy="17" r="1"/><circle cx="12" cy="17" r="1"/><circle cx="15.4" cy="17" r="1"/></svg>',
     science: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-4.4 8A2 2 0 0 0 7.4 20h9.2a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7.6 15h8.8"/></svg>',
-    islamic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.6c2.5 1.9 3.9 3.5 3.9 5.4H8.1c0-1.9 1.4-3.5 3.9-5.4Z"/><path d="M6 9.6h12V20H6z"/><path d="M3.6 20v-7M20.4 20v-7"/><path d="M10.4 20v-4.6h3.2V20"/></svg>'
+    islamic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.6c2.5 1.9 3.9 3.5 3.9 5.4H8.1c0-1.9 1.4-3.5 3.9-5.4Z"/><path d="M6 9.6h12V20H6z"/><path d="M3.6 20v-7M20.4 20v-7"/><path d="M10.4 20v-4.6h3.2V20"/></svg>',
+    soc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.2c2.4 2.2 3.7 5.3 3.7 8.8s-1.3 6.6-3.7 8.8c-2.4-2.2-3.7-5.3-3.7-8.8S9.6 5.4 12 3.2Z"/><path d="M3.4 12h17.2"/><circle cx="12" cy="12" r="8.6"/></svg>'
   };
   var SUBJ_TINT = {
     arabic: ['#fde9d9', '#a34a0b'], french: ['#fbe7e6', '#b3261e'],
     math: ['#e4f3ee', '#0d6b50'], science: ['#e5eefb', '#17539a'],
-    islamic: ['#e9f4e4', '#2c6e30']
+    islamic: ['#e9f4e4', '#2c6e30'],
+    soc: ['#e6f1f4', '#0f5f6b']
   };
 
   var ICONS = {
@@ -111,18 +113,47 @@
     } catch (e) { return 'no-voice-api'; }
   }
   var speakTries = 0;
+  /* بديل واضح عند غياب TTS: النص يظهر للأستاذ/ولي الأمر ليقرأه، بدل صمت */
+  function speakFallbackShow(text) {
+    var old = document.getElementById('speak-fallback');
+    if (old) old.remove();
+    var box = document.createElement('div');
+    box.id = 'speak-fallback'; box.className = 'speak-fallback';
+    box.setAttribute('role', 'dialog');
+    var h = document.createElement('div'); h.className = 'sf-head';
+    h.textContent = 'الصوت غير متاح على هذا الجهاز — يقرأ الأستاذ أو ولي الأمر النص:';
+    var p = document.createElement('p'); p.className = 'sf-text'; p.textContent = text;
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'sf-close';
+    x.textContent = 'إغلاق';
+    x.onclick = function () { box.remove(); };
+    box.appendChild(h); box.appendChild(p); box.appendChild(x);
+    document.body.appendChild(box);
+  }
   function speakFailed(text, want) {
-    /* on ne cache jamais le haut-parleur : on le dit, une fois, en petit.
-       Deux tentatives au maximum : sans voix installee, on ne boucle pas. */
-    note('الصوت غير متاح الآن: ' + speakDiag());
-    if (speakTries >= 2) return;
-    speakTries++;
-    setTimeout(function () {
-      try {
-        var ok = !window.RaidaTTS || typeof window.RaidaTTS.ready !== 'function' || window.RaidaTTS.ready();
-        if (ok) window.RAIDA_SPEAK(text, want);
-      } catch (e) { }
-    }, 900);
+    note('الصوت غير متاح الآن على هذا الجهاز.');
+    speakFallbackShow(text);
+  }
+  /* تقسيم النص الطويل: بعض محركات أندرويد تقطع أو تصمت مع النص الطويل */
+  function chunkText(text) {
+    var parts = String(text).split(/(?<=[.!؟?؛\n])\s+/), out = [], cur = '';
+    parts.forEach(function (p) {
+      if ((cur + ' ' + p).length > 170 && cur) { out.push(cur); cur = p; }
+      else cur = cur ? cur + ' ' + p : p;
+      while (cur.length > 200) { out.push(cur.slice(0, 200)); cur = cur.slice(200); }
+    });
+    if (cur) out.push(cur);
+    return out.length ? out : [String(text)];
+  }
+  function pickVoice(lang) {
+    var vs = voicesFor(lang);
+    if (!vs.length) return null;
+    var want = (lang || 'ar').slice(0, 2).toLowerCase();
+    var pref = want === 'ar' ? ['ar-ma', 'ar-eg', 'ar-sa', 'ar'] : [want];
+    for (var i = 0; i < pref.length; i++) {
+      var m = vs.filter(function (v) { return v.lang.toLowerCase().indexOf(pref[i]) === 0; });
+      if (m.length) return m.filter(function (v) { return v.localService; })[0] || m[0];
+    }
+    return vs[0];
   }
   /* un seul chemin pour couper le son : le pont natif d'abord, puis le web */
   var speaking = { on: false, text: '', timer: 0 };
@@ -149,33 +180,41 @@
   window.RAIDA_SPEAK = function (text, lang) {
     if (!text) return;
     var want = (lang || 'ar').slice(0, 2).toLowerCase();
-    /* meme bouton touche deux fois : on arrete */
     if (speaking.on && speaking.text === text) { window.RAIDA_STOP_SPEAK(); return; }
-    /* une seule phrase a la fois */
+    var wasSpeaking = speaking.on;
     window.RAIDA_STOP_SPEAK();
     speaking.on = true;
     speaking.text = text;
     speaking.timer = setTimeout(clearSpeakingMark, Math.min(180000, 1200 + text.length * 110));
     var b = bridge();
     if (b) {
-      /* le pont natif normalise lui-meme la langue : on lui donne le tag de base */
       try {
         var r = b.speak(text, want);
         if (r !== false) { speakTries = 0; return; }
       } catch (e) { }
     }
-    try {
-      var synth = window.speechSynthesis;
-      if (!synth || !window.SpeechSynthesisUtterance) { speakFailed(text, want); return; }
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = want;
-      var v = voicesFor(lang)[0];
-      if (v) u.voice = v;
-      u.rate = 0.85;
-      synth.cancel();
-      synth.speak(u);
-      if (v) speakTries = 0; else speakFailed(text, want);
-    } catch (e) { speakFailed(text, want); }
+    var synth = window.speechSynthesis;
+    if (!synth || !window.SpeechSynthesisUtterance) { clearSpeakingMark(); speakFailed(text, want); return; }
+    var voice = pickVoice(lang);
+    if (!voice) note('لا يوجد صوت عربي مثبت على الجهاز؛ نحاول بصوت النظام.');
+    var chunks = chunkText(text), failed = false;
+    /* إلغاء ثم نطق في نفس اللحظة يقتل النطق في كروم أندرويد: مهلة قصيرة */
+    setTimeout(function () {
+      if (!speaking.on || speaking.text !== text) return;
+      try { synth.resume(); } catch (e) { }
+      chunks.forEach(function (c, i) {
+        var u = new SpeechSynthesisUtterance(c);
+        u.lang = voice ? voice.lang : (want === 'ar' ? 'ar-MA' : want);
+        if (voice) u.voice = voice;
+        u.rate = 0.85;
+        u.onerror = function (ev) {
+          if (failed || (ev && ev.error === 'interrupted') || (ev && ev.error === 'canceled')) return;
+          failed = true; clearSpeakingMark(); speakFailed(text, want);
+        };
+        if (i === chunks.length - 1) u.onend = function () { if (speaking.text === text) clearSpeakingMark(); };
+        synth.speak(u);
+      });
+    }, wasSpeaking ? 80 : 0);
   };
   /* le moteur du telephone charge ses voix apres le premier rendu */
   function refreshVoiceButtons() {
@@ -187,7 +226,8 @@
     });
   }
   if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = function () { voiceOk = {}; refreshVoiceButtons(); };
+    if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', function () { voiceOk = {}; refreshVoiceButtons(); });
+    try { window.speechSynthesis.getVoices(); } catch (e) { }
     setTimeout(function () { voiceOk = {}; refreshVoiceButtons(); }, 600);
     setTimeout(function () { voiceOk = {}; refreshVoiceButtons(); }, 2500);
   }
@@ -251,7 +291,7 @@
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var box = el('div', 'bar');
     box.id = 'update-ask';
-    box.style.cssText = 'flex-direction:column;align-items:stretch;gap:8px';
+    box.style.cssText = 'position:fixed;top:calc(var(--dlbar-h,0px) + 8px);inset-inline:10px;z-index:60;flex-direction:column;align-items:stretch;gap:8px';
     var p = el('div', null, msg);
     p.style.cssText = 'font-weight:800;font-size:.95rem;text-align:center;padding:0 4px';
     box.appendChild(p);
@@ -983,6 +1023,11 @@
     { n: 8, level: 3, name: 'المرحلة الثالثة', sub: 'قريبا', live: false },
     { n: 9, level: 3, name: 'المرحلة الرابعة', sub: 'قريبا', live: false },
     { n: 10, level: 3, name: 'المرحلة الخامسة', sub: 'قريبا', live: false },
+    { n: 11, level: 4, name: 'المرحلة الأولى', sub: 'قريبا', live: false },
+    { n: 12, level: 4, name: 'المرحلة الثانية', sub: 'ستّ مواد · تصحيح فوري · نقطة على 10', live: true, dataKey: 'stage4' },
+    { n: 13, level: 4, name: 'المرحلة الثالثة', sub: 'قريبا', live: false },
+    { n: 14, level: 4, name: 'المرحلة الرابعة', sub: 'قريبا', live: false },
+    { n: 15, level: 4, name: 'المرحلة الخامسة', sub: 'قريبا', live: false },
     { n: 4, level: 2, name: 'المرحلة الرابعة', sub: 'قريبا', live: false },
     { n: 5, level: 2, name: 'المرحلة الثالثة', sub: 'قريبا', live: false }
   ];
@@ -992,7 +1037,7 @@
     { n: 1, name: 'المستوى الأول', sub: 'قريبا', live: false, stages: [] },
     { n: 2, name: 'المستوى الثاني', sub: 'خمس مواد · المراحل من الأولى إلى الرابعة', live: true, stages: [1, 2, 5, 4] },
     { n: 3, name: 'المستوى الثالث', sub: 'المرحلة الثانية مفتوحة · أربع مواد جاهزة', live: true, stages: [6, 7, 8, 9, 10] },
-    { n: 4, name: 'المستوى الرابع', sub: 'قريبا', live: false, stages: [] },
+    { n: 4, name: 'المستوى الرابع', sub: 'المرحلة الثانية مفتوحة · ستّ مواد', live: true, stages: [11, 12, 13, 14, 15] },
     { n: 5, name: 'المستوى الخامس', sub: 'قريبا', live: false, stages: [] },
     { n: 6, name: 'المستوى السادس', sub: 'قريبا', live: false, stages: [] }
   ];
@@ -1010,7 +1055,8 @@
     return null;
   }
   function levelLabel(n) {
-    return levelOf(n) === 3 ? 'المستوى الثالث ابتدائي' : 'المستوى الثاني ابتدائي';
+    var L = levelOf(n);
+    return L === 4 ? 'المستوى الرابع ابتدائي' : L === 3 ? 'المستوى الثالث ابتدائي' : 'المستوى الثاني ابتدائي';
   }
 
   function viewHome() {
@@ -1171,7 +1217,7 @@
     var lv = levelMeta(L);
     if (!lv || !lv.live) { location.hash = '#/'; return; }
     if (lv.stages.length === 1) { location.hash = '#/stage/' + lv.stages[0]; return; }
-    LVL_LABEL = L === 3 ? 'المستوى الثالث ابتدائي' : 'المستوى الثاني ابتدائي';
+    LVL_LABEL = L === 4 ? 'المستوى الرابع ابتدائي' : L === 3 ? 'المستوى الثالث ابتدائي' : 'المستوى الثاني ابتدائي';
     S.view = 'level';
     S.level = L;
     app.classList.remove('fr');
@@ -1231,9 +1277,10 @@
     var hero = el('div', 'hero');
     hero.appendChild(el('h1', null, meta.name));
     var lv2 = el('div', 'level');
-    lv2.innerHTML = (meta.level === 3 ? 'المستوى الثالث' : 'المستوى الثاني') + ' <i>ابتدائي</i>';
+    lv2.innerHTML = (meta.level === 4 ? 'المستوى الرابع' : meta.level === 3 ? 'المستوى الثالث' : 'المستوى الثاني') + ' <i>ابتدائي</i>';
     hero.appendChild(lv2);
-    hero.appendChild(el('p', null, n === 1 ? 'خمس مواد · تصحيح آلي · نقطة على 10'
+    hero.appendChild(el('p', null, stageKey(n) === 'stage4' ? 'ستّ مواد · تصحيح فوري · نقطة على 10'
+      : n === 1 ? 'خمس مواد · تصحيح آلي · نقطة على 10'
       : stageKey(n) === 'stage3' ? 'العربية والفرنسية والرياضيات والعلمي · والإسلامية قريبا'
       : 'أربع مواد · تصحيح فوري · نقطة على 10'));
     app.appendChild(hero);
@@ -1298,6 +1345,8 @@
     S.subject = s;
     app.classList.toggle('fr', s.lang === 'fr');
     app.classList.toggle('sci', sid === 'science');
+    app.classList.toggle('isl', sid === 'islamic');
+    app.classList.toggle('math', sid === 'math');
     app.classList.remove('embed-model');
     app.innerHTML = '';
     header({ back: '#/stage/' + n });
@@ -1310,19 +1359,43 @@
 
     /* ثلاثة أقسام قابلة للفتح والغلق (بحال الملف المستقل): الملخص · تمارين الدروس · نماذج الروائز */
     var stObj = stageObj(s, n) || {};
-    var FOLD = [
-      { k: 'sum', label: 'ملخص المرحلة الثانية' },
+    var FOLD = sid === 'french' ? [
+      { k: 'sum', label: 'Résumé' },
+      { k: 'lessons', label: 'Exercices des leçons' },
+      { k: 'raiz2025', label: 'Évaluation périodique · Période 2' },
+      { k: 'exams', label: "Modèles d'examen complets" }
+    ] : (sid === 'arabic' || sid === 'math' || sid === 'science' || sid === 'islamic') ? [
+      { k: 'sum', label: 'الملخص' },
       { k: 'lessons', label: 'تمارين الدروس' },
-      { k: 'exams', label: 'نماذج الروائز' }
+      { k: 'raiz2025', label: 'رائز 2025' },
+      { k: 'exams', label: 'نماذج روائز شاملة' }
+    ] : [
+      { k: 'sum', label: 'الملخص' },
+      { k: 'lessons', label: 'تمارين الدروس' },
+      { k: 'exams', label: 'نماذج الروائز' },
+      { k: 'raiz2025', label: 'رائز 2025' }
     ];
     function secOf(m) {
       if (m.sec) return m.sec;
       if (m.paper) return 'exams';          /* نسخة الورقة ونماذج الروائز */
-      if (String(m.num) === '★') return 'sum';
+      if (String(m.num) === '★' || String(m.num) === 'S') return 'sum';
+      if (/الملخص|خريطة المرحلة/.test(m.title || '')) return 'sum';
+      if (/تمارين الدروس/.test(m.title || '')) return 'lessons';
+      if (stageKey(n) === 'stage4') return 'exams';
       if (/جامع/.test(m.title || '')) return 'exams';
       return 'lessons';
     }
     function tile(m, i) {
+      if (m.soon) {   /* محجوز لاحقا: بطاقة ظاهرة غير قابلة للعب */
+        var soon = el('div', 'model-card soon');
+        soon.appendChild(el('div', 'm-num', String(m.num || (i + 1))));
+        var stxt = el('div');
+        stxt.appendChild(el('div', 'm-title', m.title));
+        stxt.appendChild(el('div', 'm-meta', m.subtitle || 'قريبًا'));
+        soon.appendChild(stxt);
+        soon.appendChild(el('div', 'badge-soon', 'قريبًا'));
+        return soon;
+      }
       var card = el('button', 'model-card');
       card.type = 'button';
       card.appendChild(el('div', 'm-num', String(m.num || (i + 1))));
@@ -1391,7 +1464,7 @@
     var n = S.stage || 1;
     var list = s ? stageModels(s, n) : [];
     LVL_LABEL = levelLabel(n);
-    if (!s || !list[mi]) { location.hash = s ? sPath(n, sid) : '#/stage/' + n; return; }
+    if (!s || !list[mi] || list[mi].soon) { location.hash = s ? sPath(n, sid) : '#/stage/' + n; return; }
     var m = list[mi];
     /* ورقة جاهزة (نسخة الورقة أو نموذج ملوّن): صفحة مستقلة داخل التطبيق،
        بنقطها وزر طبعها، تماما كما بُنيت.  */
@@ -1400,6 +1473,8 @@
     S.subject = s;
     app.classList.toggle('fr', s.lang === 'fr');
     app.classList.toggle('sci', sid === 'science');
+    app.classList.toggle('isl', sid === 'islamic');
+    app.classList.toggle('math', sid === 'math');
     S.model = m;
     app.classList.toggle('embed-model', !!m.embed);
     S.checked = false;
@@ -1407,32 +1482,9 @@
     S.live = [];
     S.lastResult = null;
     app.innerHTML = '';
-    /* bande des modeles : epinglee avec la barre, un chiffre par modele.
-       seulement pour l'arabe : les autres matieres gardent leur ecran. */
-    var strip = (sid === 'arabic' || stageKey(n) === 'stage3') ? el('div') : null;
-    if (strip) {
-    var lastGroup = null;
-    list.forEach(function (mm, i) {
-      if (lastGroup !== null && mm.group !== lastGroup) strip.appendChild(el('span', 'msep'));
-      lastGroup = mm.group;
-      var c = el('button', 'mchip' + (i === mi ? ' on' : ''), String(mm.num || (i + 1)));
-      c.type = 'button';
-      c.title = mm.title || '';
-      c.onclick = function () { location.hash = sPath(n, sid) + '/m/' + i; };
-      strip.appendChild(c);
-    });
-    }
+    /* لا شريط أزرار أرقام علوية (سفيان 2027-01-02): التنقل من القائمة
+       وزر الرجوع فقط. */
     header({ back: sPath(n, sid), home: sid === 'arabic' && stageKey(n) !== 'stage3' });
-    if (strip) {
-      /* la bande defile avec la page, elle ne reste pas collee en haut */
-      strip.classList.add('mstrip');
-      app.appendChild(strip);
-      var chipOn = strip.querySelector('.mchip.on');
-      if (chipOn && chipOn.scrollIntoView) {
-        try { chipOn.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { }
-      }
-
-    }
     document.documentElement.style.setProperty('--accent', s.accent);
     document.documentElement.style.setProperty('--accent-soft', s.soft || s.accent + '22');
 
@@ -1465,6 +1517,7 @@
     var qnum = 0;
     var totalScored = 0;
     m.sections.forEach(function (sec) { sec.blocks.forEach(function (b) { if (isScored(b)) totalScored++; }); });
+    lab.textContent = fr ? ('0 / ' + totalScored + ' questions notées') : ('0 من ' + totalScored + ' سؤال مصحح');
     if (!totalScored) { prog.style.display = 'none'; lab.style.display = 'none'; }
 
     var body = el('div');
@@ -1498,6 +1551,7 @@
       paint: '\u0623\u062e\u062a\u0627\u0631 \u0627\u0644\u0644\u0648\u0646 \u062b\u0645 \u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u062c\u0632\u0621 \u0627\u0644\u0645\u0637\u0644\u0648\u0628.',
       counter: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 + \u0644\u0643\u0644 \u0639\u0646\u0635\u0631 \u062d\u062a\u0649 \u064a\u0628\u0644\u063a \u0627\u0644\u0639\u062f\u062f \u0627\u0644\u0645\u0637\u0644\u0648\u0628.',
       vop: '\u0623\u0643\u062a\u0628 \u0627\u0644\u0646\u062a\u064a\u062c\u0629 \u062a\u062d\u062a \u0627\u0644\u062e\u0637.',
+      problem: 'أبني الحل بنفسي: أمثّل، أنجز العملية، ثم أكتب الحل بجملة.',
       joints: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0633\u0645 \u0627\u0644\u0645\u0641\u0635\u0644 \u062b\u0645 \u0639\u0644\u0649 \u0631\u0642\u0645\u0647 \u0641\u064a \u0627\u0644\u0631\u0633\u0645.',
       zone: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0639\u0646\u0635\u0631 \u062b\u0645 \u0639\u0644\u0649 \u0628\u064a\u062a\u0647.',
       tapart: '\u0623\u0636\u063a\u0637 \u0639\u0644\u0649 \u0627\u0644\u0635\u0648\u0631\u0629 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629.',
@@ -1535,6 +1589,7 @@
         .replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
     }
     function instrFor(b) {
+      if (b.t === 'choice' && b.prompt) return '';
       var txt = (fr ? INSTR_FR : INSTR)[b.t];
       if (!txt) return '';
       /* l'entete porte deja la consigne generique : inutile de la redire */
@@ -1549,13 +1604,23 @@
       var templ = /\{\d*\}|_{2,}/.test(b.prompt || '');
       var lab = null;
       if (b.t === 'fill' && templ) {
-        var numAns = (b.answers || []).length && (b.answers || []).every(function (a) {
-          return /^[\d.,\u0660-\u0669]+$/.test(String(a).trim());
-        });
-        var typed = numAns && !(b.bank && b.bank.length);
-        lab = fr ? (typed ? 'Écris la réponse' : 'Choisis la réponse') : (typed ? 'أكتب الجواب' : 'اختر الجواب');
+        /* بلا بنك كلمات الجواب يُكتب ولا يُختار — الإملاء خصوصًا */
+        var typed = !(b.bank && b.bank.length);
+        var dict = /استمع|اُستَمِع|أستمع/.test(b.prompt || '') && /اكتب|اكتُب|أكتب/.test(b.prompt || '');
+        lab = fr ? (typed ? 'Écris la réponse' : 'Choisis la réponse')
+          : (dict ? 'أستمع وأكتب الجملة' : (typed ? 'أكتب الجواب' : 'اختر الجواب'));
       }
+      else if (b.t === 'choice') lab = fr ? 'Choisis la bonne réponse' : 'اختر الجواب الصحيح';
+      else if (b.t === 'multi') lab = fr ? 'Choisis toutes les bonnes réponses' : 'اختر كل الأجوبة الصحيحة';
+      else if (b.t === 'tf') lab = fr ? 'Vrai ou faux ?' : 'أختار: صحيح أم خطأ';
+      else if (b.t === 'order') lab = fr ? 'Range dans l\'ordre' : 'أرتب العناصر';
+      else if (b.t === 'cloze') lab = fr ? 'Choisis le mot, puis complète' : 'أختار الكلمة ثم الفراغ';
+      else if (b.t === 'link') lab = fr ? 'Relie chaque mot à son image' : 'أصل كل كلمة بصورتها';
+      else if (b.t === 'sortx') lab = fr ? 'Classe dans le tableau' : 'أصنّف في الجدول';
+      else if (b.t === 'cells') lab = fr ? 'Complète le tableau' : 'أكمل الجدول';
+      else if (b.t === 'openfield' || b.t === 'dictline') lab = fr ? 'Écris ta réponse' : 'أكتب جوابي';
       else if (b.t === 'opwrite') lab = fr ? 'Écris l\'opération et le résultat' : 'أكتب العملية والجواب';
+      else if (b.t === 'problem') lab = 'أحل المسألة';
       else if (b.t === 'nline' || b.t === 'nljump') lab = fr ? 'Écris la réponse' : 'أكتب الجواب';
       else if (b.t === 'nlmatch') lab = fr ? 'Relie par un trait' : 'صل بخط';
       else if (b.t === 'chain') lab = fr ? 'Écris les nombres dans l\'ordre' : 'أكتب الأعداد بالترتيب';
@@ -1616,9 +1681,11 @@
       var cs = window.getComputedStyle(card);
       var avail = card.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
       if (!(avail > 40)) return;
-      Array.prototype.forEach.call(card.querySelectorAll(
-        '.oneline, .shp-line, .nl-row, .shq-row, .ords-row, .cmp-row, .ord-chain, .chn-chain, .paint-row, .opts.one-row'
-      ), function (row) {
+      /* الرياضيات: كتابة السؤال بحجم واحد جيد، لا تصغير — النص يلتف */
+      var _fitSel = sid === 'math'
+        ? '.shp-line, .nl-row, .shq-row, .ords-row, .cmp-row, .ord-chain, .chn-chain, .paint-row, .opts.one-row'
+        : '.oneline, .shp-line, .nl-row, .shq-row, .ords-row, .cmp-row, .ord-chain, .chn-chain, .paint-row, .opts.one-row';
+      Array.prototype.forEach.call(card.querySelectorAll(_fitSel), function (row) {
         row.style.whiteSpace = 'nowrap';
         var base = parseFloat(window.getComputedStyle(row).fontSize) || 16;
         var ins = Array.prototype.slice.call(row.querySelectorAll('input, .ords-in, .ord-in'));
@@ -1637,34 +1704,72 @@
     }
     /* un item court (une expression et sa case) se range dans une grille a deux colonnes */
     function isCompact(b) {
-      if (b.t !== 'fill' || b.img || (b.bank && b.bank.length)) return false;
-      var p2 = String(b.prompt || '');
+      if (/^math4-m\d-s16-b[456]$/.test(b.id || '')) return true;
+      if (b.img || b.pic || (b.bank && b.bank.length)) return false;
+      var p2 = String(b.prompt || '').trim();
+      if (b.t === 'tf') return p2.length <= 72;
+      if (b.t === 'choice') {
+        var opts = b.options || [];
+        /* أزواج بعمودين فقط إن كانت الاختيارات قصيرة بما يكفي لـ2×2 داخل نصف العرض */
+        return p2.length <= 64 && opts.length >= 2 && opts.length <= 4 &&
+          opts.every(function (o) { return String(o).length <= 11; });
+      }
+      if (/استمع|اُستَمِع|أستمع/.test(p2) && /اكتب|اكتُب/.test(p2)) return false; /* إملاء: عرض كامل */
+      if (b.t === 'vop') return true; /* عمليتان عموديتان في سطر واحد */
+      if (b.t !== 'fill') return false;
       if (!/\{\d*\}|_{2,}/.test(p2)) return false;
       if ((b.answers || []).length > 1) return false;
+      if (p2.indexOf('\n') >= 0) return false;
       var plain = p2.replace(/\{\d*\}|_{2,}/g, '').trim();
-      if (/[\u0600-\u06FF]/.test(plain)) return false;
-      return plain.length <= 12 && /[0-9\u0660-\u0669]/.test(plain);
+      return plain.length <= 28;
     }
 
     m.sections.forEach(function (sec, si) {
       window.RAIDA_SEC = sec;   /* le rendu d'un item peut dependre de sa section */
+      var secQ = 0;   /* ترقيم الأسئلة يبدأ من 1 في كل قسم/تمرين، كما في HTML الأصلي */
       var shead = el('div', 'section-head');
       if (m.embed) shead.style.display = 'none';
       shead.appendChild(el('span', 'code', sec.code || ''));
       shead.appendChild(el('span', 'ttl', sec.title || ''));
-      if (!m.nomarks) shead.appendChild(el('span', 'pts', fmt(sec.points) + (fr ? (sec.points > 1 ? ' pts' : ' pt') : ' نقطة')));
-      var counts = {}, order = [];
+      var _sumP = m.sections.reduce(function (a, x) { return a + (x.points || 0); }, 0);
+      if (!m.nomarks && sec.points > 0) {
+        var _disp = _sumP ? Math.round(sec.points * 10 / _sumP * 100) / 100 : sec.points;
+        /* نماذج بنقط خام لكل تمرين (رياضيات): إظهار نقط التمرين كما الأصل،
+           والنتيجة النهائية من 10 في العنوان والتصحيح، بدل كسر غامض 0,63. */
+        var _pts = el('span', 'pts', m.ptsRaw ? (sec.points + ' نقط')
+          : fr ? (String(_disp).replace('.', ',') + ' / 10') : ('النقطة: ' + String(_disp).replace('.', ',') + ' من 10')); _pts.dir = fr ? 'ltr' : 'rtl'; shead.appendChild(_pts);
+      }
+      var counts = {}, order = [], scoredN = 0;
       sec.blocks.forEach(function (b) {
         if (!isScored(b)) return;
+        scoredN++;
         if (cardPrompt(b)) return;           /* l'item porte son propre enonce */
         var l = genLabel(b);
         if (!l) return;
         if (!counts[l]) { counts[l] = 0; order.push(l); }
         counts[l]++;
       });
-      var secInstr = order.length
-        ? order.slice().sort(function (a, b2) { return counts[b2] - counts[a]; })[0]
-        : '';
+      /* تعليمة القسم فقط إن اتفقت كل أسئلته عليها؛ المختلط بلا تعليمة مضللة
+         (كانت «أكتب الجواب» تظهر فوق تمرين مختلط لمجرد وجود fill فيه) */
+      var secInstr = (order.length === 1 && counts[order[0]] === scoredN) ? order[0] : '';
+      /* تعليمة مكررة حرفيًا في أسئلة متتالية (العمليات العمودية...):
+         تُقال مرة واحدة في أعلى التمرين، لا داخل كل بطاقة */
+      var repInstr = [], repHide = {};
+      for (var ri = 0; ri < sec.blocks.length; ri++) {
+        var rb = sec.blocks[ri], rp = isScored(rb) ? cardPrompt(rb) : '';
+        if (!rp) continue;
+        var rj = ri;
+        while (rj + 1 < sec.blocks.length && isScored(sec.blocks[rj + 1]) &&
+               cardPrompt(sec.blocks[rj + 1]) === rp) rj++;
+        if (rj > ri) {
+          var rTxt = rp, rInstr = instrFor(rb);
+          if (rInstr && rp.indexOf(rInstr.replace(/\s*\.$/, '')) < 0)
+            rTxt = rp.replace(/[:：]\s*$/, '') + ' — ' + rInstr;
+          if (repInstr.indexOf(rTxt) < 0) repInstr.push(rTxt);
+          for (var rk = ri; rk <= rj; rk++) repHide[sec.blocks[rk].id] = 1;
+          ri = rj;
+        }
+      }
       /* pas de doublon : si la consigne repete le titre de la section, le titre suffit */
       var normTxt = function (t) {
         return String(t || '').replace(/[\u064B-\u0652\u0640]/g, '')
@@ -1677,26 +1782,54 @@
         if (a1 && b1 && (b1.indexOf(a1) >= 0 || a1.indexOf(b1) >= 0)) secInstrShown = '';
       }
       if (secInstrShown) shead.appendChild(el('div', 'sec-instr', secInstrShown));
-      body.appendChild(shead);
-      var grid = null;
+      repInstr.forEach(function (t) { shead.appendChild(el('div', 'sec-instr', t)); });
+      /* الرياضيات: كل تمرين في إطار واحد يجمع أسئلته، لا إطار لكل سؤال */
+      var secBody = body;
+      if ((sid === 'math' || sid === 'science' || sid === 'islamic') && !m.nomarks && sec.points > 0) {
+        secBody = el('section', 'exercise-frame');
+        body.appendChild(secBody);
+      }
+      secBody.appendChild(shead);
+      /* مقارنة الأعداد: مجموعة واحدة = < > في أعلى التمرين */
+      if (window.RAIDA_TYPES.cmpRail && sec.blocks.some(function (b) {
+        return (window.RAIDA_TYPES.isCompareSelect && window.RAIDA_TYPES.isCompareSelect(b)) ||
+          b.t === 'cmpmiddle' || (b.t === 'compare' && b.mode === 'sign');
+      })) secBody.appendChild(window.RAIDA_TYPES.cmpRail());
+      var grid = null, grids = [];
       sec.blocks.forEach(function (b) {
-        if (b.t === 'text' || b.t === 'say' || b.t === 'img' || b.t === 'page' || b.t === 'note' || b.t === 'list' || b.t === 'art') {
+        if (b.t === 'text' || b.t === 'say' || b.t === 'img' || b.t === 'page' || b.t === 'note' || b.t === 'list' || b.t === 'art' || b.t === 'gallery' || b.t === 'kcards' || b.t === 'khtml' || b.t === 'lessonindex' || b.t === 'sumtable' || b.t === 'listenpass' || b.t === 'oral') {
           var r0 = renderBlock(b, null);
-          body.appendChild(r0.el);
+          secBody.appendChild(r0.el);
           steps.push({ el: r0.el, plain: true, sec: sec });
           return;
         }
-        qnum++;
+        qnum++; secQ++;
         var card = el('div', 'q-card');
         var qh = el('div', 'q-head');
+        /* العربية: ترقيم الأسئلة «سؤال N» كما في HTML الأصلي؛ يستمر عبر
+           أقسام النموذج الواحد ويبدأ من 1 في كل تمرين درس. حروف
+           الاختيارات أ، ب، ج، د تبقى داخل السؤال. */
+        if (sid === 'arabic' && stageKey(n) === 'stage4') {
+          /* الترقيم المعتمد: تمرين N وعنوانه في رأس القسم، والأسئلة
+             الفرعية بحروف أ، ب، ت داخل التمرين (لا ترقيم مستمر). */
+          var _letters = ['أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س'];
+          var _isEx = /^تمرين \d+$/.test(sec.code || '');
+          var qn = _isEx ? ('سؤال ' + (_letters[secQ - 1] || secQ))
+            : ('سؤال ' + (/^L\d+$/.test(sec.code || '') ? secQ : qnum));
+          qh.appendChild(el('span', 'q-num-badge', qn));
+        }
+        if (sid === 'french' && stageKey(n) === 'stage4') {
+          qh.appendChild(el('span', 'q-num-badge', String.fromCharCode(96 + ((secQ - 1) % 26) + 1)));
+        }
         var template0 = /\{\d*\}|_{2,}/.test(b.prompt || '');
         var fr0 = s.lang === 'fr';
         var headLabel = genLabel(b);
-        var ownPrompt = cardPrompt(b);
+        var ownPrompt = repHide[b.id] ? '' : cardPrompt(b);
         var rawPrompt = String(b.prompt == null ? '' : b.prompt).trim();
-        var headPrompt = ownPrompt || headLabel;
+        /* fill بنصه الخاص في الجسم: لا تعليمة «أكتب الجواب» مكررة فوق كل بطاقة */
+        var headPrompt = ownPrompt || (template0 ? '' : headLabel);
         var headIsLabel = !!headPrompt && headPrompt !== ownPrompt;
-        var cardInstr = instrFor(b);
+        var cardInstr = repHide[b.id] ? '' : instrFor(b);
         /* francais : la ligne du haut porte l'item lui-meme (phrase a trous,
            mots a ranger, phrase avec ses choix) et la voix lit exactement
            cette ligne ; la consigne generique reste dans l'entete de section */
@@ -1722,7 +1855,10 @@
         };
         /* une feuille «ورقة» a ses propres boutons d'ecoute : pas de second
            haut-parleur muet au-dessus d'elle */
-        if (!(fr0 && !frInstr) && b.t !== 'waraqa') qh.appendChild(sp);
+        /* الرياضيات: لا زر صوت وحده في بطاقة بلا سؤال ظاهر في رأسها؛
+           الصوت يبقى فقط بجانب سؤال مكتوب يطالعه الطفل */
+        if (!(fr0 && !frInstr) && b.t !== 'waraqa' && !b.nospeak &&
+            (sid !== 'math' || (headPrompt && headPrompt !== secInstr))) qh.appendChild(sp);
         var head = headPrompt
           ? { prompt: headPrompt, prompt_note: b.prompt_note, dir: b.dir }
           : b;
@@ -1797,14 +1933,23 @@
         }
         if (window.RAIDA_TYPES.pads) window.RAIDA_TYPES.pads(qbody);
         if (isCompact(b)) {
-          if (!grid) { grid = el('div', 'qgrid'); body.appendChild(grid); }
+          if (!grid) { grid = el('div', 'qgrid'); grids.push(grid); secBody.appendChild(grid); }
+          if (/^math4-m\d-s16-b5$/.test(b.id || '')) { card.classList.add('q-span', 'e16-full'); card.style.order = '3'; }
+          /* E9: العملية و= والخانة في سطر واحد بعرض كامل */
+          if (/^math4-m\d-s9-b[12]$/.test(b.id || '')) card.classList.add('q-span');
+          if (/^math4-m\d-s16-b6$/.test(b.id || '')) card.style.order = '2';
+          if (/^math4-m\d-s16-b4$/.test(b.id || '')) card.style.order = '1';
           grid.appendChild(card);
         } else {
           grid = null;
-          body.appendChild(card);
+          secBody.appendChild(card);
         }
         fitCard(card);
         S.live.push({ b: b, inst: inst, card: card, sec: sec });
+      });
+      /* سؤال قصير وحيد/أخير فردي يمتد بعرض كامل، لا نصف عرض وفراغ مقابله */
+      grids.forEach(function (g) {
+        if (g.children.length % 2 === 1 && !g.querySelector('.e16-full')) g.lastChild.classList.add('q-span');
       });
     });
 
@@ -1816,16 +1961,20 @@
     var rst = el('button', 'ghost', fr ? '🔄 Recommencer' : '🔄 إعادة');
     rst.type = 'button';
     rst.onclick = function () { S.ans = {}; viewModel(sid, mi); };
-    bar.appendChild(chk);
+    var bck = el('button', 'ghost', fr ? '\u2190 Mod\u00e8les' : '\u2192 \u0631\u062c\u0648\u0639');
+    bck.type = 'button';
+    bck.onclick = function () { location.hash = sPath(n, sid); };
+    bar.appendChild(bck);
     bar.appendChild(rst);
-    if (totalScored > 0) app.appendChild(bar);
+    bar.appendChild(chk);
+    if (totalScored > 0) head.after(bar);
     S.bar = { chk: chk, el: bar };
 
     function updateProgress() {
       var done = S.live.filter(function (x) { return x.inst.answered(); }).length;
       var pct = totalScored ? Math.round(done / totalScored * 100) : 0;
       fill.style.width = pct + '%';
-      lab.textContent = fr ? (done + ' / ' + totalScored + ' questions') : (done + ' من ' + totalScored + ' سؤالا');
+      lab.textContent = fr ? (done + ' / ' + totalScored + ' questions notées') : (done + ' من ' + totalScored + ' سؤال مصحح');
     }
     S.updateProgress = updateProgress;
     updateProgress();
@@ -1862,7 +2011,7 @@
   }, true);
 
   function isScored(b) {
-    if (b.t === 'text' || b.t === 'say' || b.t === 'img' || b.t === 'page' || b.t === 'note' || b.t === 'list' || b.t === 'art') return false;
+    if (b.t === 'text' || b.t === 'say' || b.t === 'img' || b.t === 'page' || b.t === 'note' || b.t === 'list' || b.t === 'art' || b.t === 'gallery' || b.t === 'kcards' || b.t === 'khtml' || b.t === 'lessonindex' || b.t === 'sumtable' || b.t === 'listenpass' || b.t === 'oral') return false;
     return b.points !== 0;
   }
 
@@ -1877,8 +2026,12 @@
     if (b.img && b.t !== 'blocks' && b.t !== 'text' && b.t !== 'arrowimg' && b.t !== 'hotspot' && b.t !== 'jointcolor' && b.t !== 'jointarrow' && !(b.t === 'paint' && b.kind === 'doc')) {
       var im = el('img', 'q-img' + (b.wide ? ' q-img-full' : ''));
       im.src = b.img;
-      im.alt = '';
+      im.alt = b.imgAlt || b.imgCaption || '';
       inst.el.insertBefore(im, inst.el.firstChild);
+      if (b.imgCaption) {
+        var cap = el('div', 'q-img-caption', b.imgCaption);
+        inst.el.insertBefore(cap, im.nextSibling);
+      }
     }
     return inst;
   }
@@ -1994,10 +2147,13 @@
       var who = store('raida.name');
       if (who) box.appendChild(el('div', 'who', (fr ? 'Note de ' : 'النقطة لـ ') + who));
       var det = el('div', 'detail');
-      res.sections.forEach(function (s) {
+      var _sumP2 = res.sections.reduce(function (a, x) { return a + (x.points || 0); }, 0);
+      res.sections.filter(function (s) { return s.points > 0; }).forEach(function (s) {
         var r = el('div', 'row2');
         r.appendChild(el('span', null, (s.code ? s.code + ' · ' : '') + (s.title || '')));
-        var b = el('b', 'num', fmt(s.score) + ' / ' + s.points);
+        var _sc = _sumP2 ? Math.round(s.score * 10 / _sumP2 * 100) / 100 : s.score;
+        var _pt = _sumP2 ? Math.round(s.points * 10 / _sumP2 * 100) / 100 : s.points;
+        var b = el('b', 'num', String(_sc).replace('.', ',') + ' / ' + String(_pt).replace('.', ','));
         r.appendChild(b);
         det.appendChild(r);
       });
@@ -2182,7 +2338,7 @@
   }
   var QN = 0;
   function a4stem(t, b) {
-    var d = a4el('div', 'a4-q');
+    var d = a4el('div', 'a4-q' + (/الجزء الصحيح|الجزء العشري|قيمة الرقم|أقرّب|أُقَرِّبُ|في العدد/.test(t || '') ? ' a4-big-num' : ''));
     d.appendChild(a4el('span', 'a4-num', String(++QN)));
     d.appendChild(document.createTextNode(' ' + (t || '')));
     if (b && (b.say || b.t === 'say')) d.appendChild(a4el('span', 'a4-say', '🔈'));
@@ -2190,9 +2346,12 @@
   }
 
   /* un bloc du modele, rendu pour le papier (aucune reponse, aucune note) */
-  function printBlock(b) {
+  function printBlock(b, hidePrompt) {
+    if (hidePrompt && b.prompt) { var _b = {}; Object.keys(b).forEach(function (k) { _b[k] = b[k]; }); _b.prompt = ''; b = _b; }
     var box = a4el('div', 'a4-item');
     var t = b.t;
+    box.setAttribute('data-pt', t || '');
+    if (b.id) box.setAttribute('data-bid', b.id);
     /* langue du bloc : les resumes de francais s'impriment de gauche a droite */
     if (b.dir) {
       box.setAttribute('dir', b.dir);
@@ -2202,24 +2361,48 @@
     if (b.img && t !== 'img' && t !== 'page' && t !== 'text' && t !== 'note' && t !== 'list' && t !== 'art' && t !== 'arrowimg') {
       var bim = document.createElement('img');
       bim.src = b.img;
-      bim.alt = '';
-      bim.style.width = '32mm';
-      bim.style.height = '32mm';
+      bim.alt = b.imgAlt || b.imgCaption || '';
+      bim.style.width = b.wide ? '120mm' : '24mm';
+      bim.style.height = b.wide ? 'auto' : '24mm';
       bim.style.objectFit = 'contain';
       bim.style.display = 'block';
       bim.style.margin = '1mm 0 2mm';
       box.appendChild(bim);
     }
 
-    if (t === 'note') {
+    if (t === 'listenpass') {
       box.className = 'a4-note';
-      box.textContent = b.text || '';
+      box.textContent = 'النص المسموع: يقرؤه الأستاذ أو ولي الأمر، ولا يُطبع هنا.';
+      return box;
+    }
+    if (t === 'note' || t === 'oral') {
+      box.className = 'a4-note';
+      box.textContent = t === 'oral'
+        ? ((b.prompt || '') + ' ' + (b.note || '')).trim()
+        : (b.text || b.prompt || b.body || '');
       return box;
     }
     if (t === 'text' || t === 'say') {
       box.className = 'a4-text';
+      if (b.img) {
+        var tim = document.createElement('img');
+        tim.src = b.img;
+        tim.alt = b.imgAlt || '';
+        tim.style.cssText = 'display:block;width:86mm;max-width:100%;height:auto;margin:0 auto 2mm;border-radius:2mm';
+        box.appendChild(tim);
+      }
       if (b.title) box.appendChild(a4el('h3', null, b.title));
       box.appendChild(a4el('p', null, b.body || b.prompt || b.text || ''));
+      return box;
+    }
+    if (t === 'gallery' || t === 'kcards') {
+      box.className = 'a4-note';
+      box.textContent = b.title || '';
+      var items = t === 'gallery' ? (b.items || []) : (b.cards || []).map(function (c) { return { label: c.title }; });
+      items.forEach(function (it) {
+        if (it.src) { var gi = document.createElement('img'); gi.src = it.src; gi.alt = it.label || ''; gi.style.maxWidth = '80mm'; gi.style.display = 'block'; box.appendChild(gi); }
+        if (it.label) box.appendChild(a4el('div', null, it.label));
+      });
       return box;
     }
     if (t === 'img') {
@@ -2249,7 +2432,7 @@
         var aim = document.createElement('img');
         aim.src = b.img;
         aim.alt = '';
-        aim.style.cssText = 'width:72mm;display:block;margin:1mm 0 2mm;border-radius:2mm';
+        aim.style.cssText = 'width:56mm;display:block;margin:1mm 0 2mm;border-radius:2mm';
         box.appendChild(aim);
       }
       var awrap = a4el('div', 'a4-link');
@@ -2265,6 +2448,17 @@
       box.appendChild(awrap);
       return box;
     }
+    if (t === 'select' && window.RAIDA_TYPES.isCompareSelect &&
+        window.RAIDA_TYPES.isCompareSelect(b)) {
+      var _cp = String(b.prompt).split(/_{2,}/);
+      var _crow = a4el('div', 'a4-cmp');
+      _crow.dir = 'ltr';
+      _crow.appendChild(a4el('span', null, (_cp[0] || '').trim()));
+      _crow.appendChild(a4el('span', 'a4-cmp-box', ''));
+      _crow.appendChild(a4el('span', null, (_cp[1] || '').trim()));
+      box.appendChild(_crow);
+      return box;
+    }
     if (t === 'choice' || t === 'multi' || t === 'select') {
       if (b.prompt) box.appendChild(a4stem(b.prompt, b));
       if (b.pic) box.appendChild(a4pic(b.pic));
@@ -2274,7 +2468,11 @@
         (b.options || []).forEach(function (o) { row.appendChild(a4el('span', 'a4-tile', o)); });
         box.appendChild(row);
       } else {
-        (b.options || []).forEach(function (o, i) { box.appendChild(a4opt(letters[i] || String(i + 1), o)); });
+        var opts = b.options || [];
+        var shortOpts = opts.length >= 3 && opts.every(function (o) { return String(o).length <= 26; });
+        var ow = shortOpts ? a4el('div', 'a4-opts2') : box;
+        opts.forEach(function (o, i) { ow.appendChild(a4opt(letters[i] || String(i + 1), o)); });
+        if (shortOpts) box.appendChild(ow);
       }
       return box;
     }
@@ -2289,9 +2487,11 @@
     if (t === 'check') {
       if (b.prompt) box.appendChild(a4stem(b.prompt, b));
       if (b.pic) box.appendChild(a4pic(b.pic));
-      (b.items || []).forEach(function (it) {
-        box.appendChild(a4opt('', (typeof it === 'string') ? it : (it && (it.text || it.t) || '')));
-      });
+      var citems = (b.items || []).map(function (it) { return (typeof it === 'string') ? it : (it && (it.text || it.t) || ''); });
+      var cshort = citems.length >= 3 && citems.every(function (x) { return String(x).length <= 26; });
+      var cw = cshort ? a4el('div', 'a4-opts2') : box;
+      citems.forEach(function (x) { cw.appendChild(a4opt('', x)); });
+      if (cshort) box.appendChild(cw);
       return box;
     }
     /* les blocs de lecon (maths) : la question, la figure, la place pour repondre */
@@ -2382,7 +2582,7 @@
           var cim = document.createElement('img');
           cim.src = String(it.img).replace(/^<img[^>]*src="([^"]+)".*$/, '$1');
           cim.alt = '';
-          cim.style.width = '24mm'; cim.style.height = '24mm';
+          cim.style.width = '17mm'; cim.style.height = '17mm';
           cim.style.objectFit = 'contain'; cim.style.display = 'block';
           cw.appendChild(cim); row.appendChild(cw);
         }
@@ -2397,11 +2597,49 @@
     }
     if (t === 'order') {
       box.appendChild(a4stem(b.prompt || '', b));
+      if ((b.images || []).some(function (x) { return !!x; })) {
+        /* ترتيب بالصور ورقيًا: صور مخلوطة والاسم تحت كل صورة، والتلميذ
+           يكتب رقم الترتيب في المربع تحت الصورة */
+        var idxs = (b.items || []).map(function (_, i) { return i; });
+        var seed = 0, sidStr = String(b.id || 'order');
+        for (var si = 0; si < sidStr.length; si++) seed = (seed * 31 + sidStr.charCodeAt(si)) >>> 0;
+        for (var sj = idxs.length - 1; sj > 0; sj--) {
+          seed = (seed * 1103515245 + 12345) >>> 0;
+          var sk = seed % (sj + 1), stmp = idxs[sj]; idxs[sj] = idxs[sk]; idxs[sk] = stmp;
+        }
+        if (idxs.every(function (v, i) { return v === i; }) && idxs.length > 1) { var s0 = idxs[0]; idxs[0] = idxs[1]; idxs[1] = s0; }
+        var prow = a4el('div', 'a4-ordpics');
+        prow.style.cssText = 'display:flex;gap:3mm;margin:1.5mm 0';
+        idxs.forEach(function (i) {
+          var cell = a4el('div', 'a4-ordpic');
+          cell.style.cssText = 'flex:1;text-align:center;border:.3mm solid #d8cfba;border-radius:2mm;padding:1.2mm';
+          var pim2 = document.createElement('img');
+          pim2.src = b.images[i]; pim2.alt = b.items[i] || '';
+          pim2.style.cssText = 'display:block;width:100%;height:auto;border-radius:1.5mm';
+          cell.appendChild(pim2);
+          var cap = a4el('div', 'a4-ordcap', b.items[i] || '');
+          cap.style.cssText = 'font-weight:800;font-size:9.5pt;margin-top:1mm;line-height:1.4';
+          cell.appendChild(cap);
+          var nbox = a4el('div', 'a4-ordnum', '');
+          nbox.style.cssText = 'width:8mm;height:8mm;margin:1.2mm auto 0;border:.4mm solid #0f2a5c;border-radius:1.5mm';
+          cell.appendChild(nbox);
+          prow.appendChild(cell);
+        });
+        box.appendChild(prow);
+        box.appendChild(a4el('div', 'a4-hint', window.RAIDA_LANG === 'fr' ? 'J\'écris le numéro d\'ordre dans la case sous chaque image.' : 'أَكْتُبُ رَقْمَ التَّرْتِيبِ فِي الْمُرَبَّعِ تَحْتَ كُلِّ صُورَةٍ.'));
+        return box;
+      }
       var tiles = a4el('div', 'a4-tiles');
       (b.items || []).forEach(function (w) { tiles.appendChild(a4el('span', 'a4-tile', w)); });
       box.appendChild(tiles);
       box.appendChild(a4el('div', 'a4-hint', window.RAIDA_LANG === 'fr' ? 'Je range les mots et j\'écris la phrase :' : 'أُرَتِّبُ الْكَلِمَاتِ وَأَكْتُبُ الْجُمْلَةَ:'));
-      box.appendChild(a4lines(2));
+      box.appendChild(a4lines(1));
+      return box;
+    }
+    if (t === 'khtml' && b.printable) {
+      /* ورقة جاهزة للطباعة (رائز ورقي): HTML الورقة نفسه يطبع كما هو */
+      box.className = 'a4-paper-html';
+      box.innerHTML = b.html || '';
       return box;
     }
     if (t === 'shapeseq') {
@@ -2438,6 +2676,22 @@
     }
     if (t === 'link') {
       if (b.prompt) box.appendChild(a4stem(b.prompt, b));
+      if (b.scene) {
+        var scw = a4el('div', 'a4-scene');
+        scw.style.cssText = 'position:relative;width:88mm;max-width:100%;margin:1.2mm auto';
+        var scim = document.createElement('img');
+        scim.src = b.scene; scim.alt = '';
+        scim.style.cssText = 'display:block;width:100%;height:auto;border-radius:2mm';
+        scw.appendChild(scim);
+        (b.left || []).forEach(function (x, i) {
+          var pin = b.pins && b.pins[i];
+          if (!pin) return;
+          var pd = a4el('span', 'a4-pin', String(x));
+          pd.style.cssText = 'position:absolute;left:' + pin.x + '%;top:' + pin.y + '%;transform:translate(-50%,-50%);width:6mm;height:6mm;border-radius:50%;background:#0f2a5c;color:#fff;border:.5mm solid #fff;font-weight:800;font-size:9pt;display:flex;align-items:center;justify-content:center';
+          scw.appendChild(pd);
+        });
+        box.appendChild(scw);
+      }
       var lw = a4el('div', 'a4-link');
       var colA = a4el('div', 'a4-link-col'), colB = a4el('div', 'a4-link-col');
       var picsL = (b.leftImg || []);
@@ -2448,10 +2702,10 @@
           var im2 = document.createElement('img');
           im2.src = mm2 ? mm2[1] : String(picsL[i]);
           im2.alt = '';
-          im2.style.width = '18mm'; im2.style.height = '18mm'; im2.style.objectFit = 'contain';
+          im2.style.width = '13mm'; im2.style.height = '13mm'; im2.style.objectFit = 'contain';
           row.appendChild(im2);
         }
-        row.appendChild(a4el('span', null, (i + 1) + '. ' + (x || '')));
+        row.appendChild(a4el('span', null, String(x) === String(i + 1) ? String(x) + ' .' : (i + 1) + '. ' + (x || '')));
         colA.appendChild(row);
       });
       (b.right || []).forEach(function (x, i) {
@@ -2460,7 +2714,7 @@
       lw.appendChild(colA); lw.appendChild(colB); box.appendChild(lw);
       return box;
     }
-    if (t === 'zone') {
+    if (t === 'zone' || t === 'sortx') { /* sortx: tiles + zone lines on paper */
       if (b.prompt) box.appendChild(a4stem(b.prompt, b));
       var zt = a4el('div', 'a4-tiles');
       (b.items || []).forEach(function (it) {
@@ -2486,7 +2740,7 @@
           var wrap = a4el('div', 'a4-tap-art');
           var im = document.createElement('img');
           im.src = mm[1]; im.alt = '';
-          im.style.width = '38mm'; im.style.height = '38mm';
+          im.style.width = '26mm'; im.style.height = '26mm';
           im.style.objectFit = 'contain'; im.style.display = 'block';
           wrap.appendChild(im); fig.appendChild(wrap);
         } else {
@@ -2512,6 +2766,39 @@
     if (t === 'colorie') {
       box.appendChild(a4svgBox(b.svg, 140));
       if (b.say) box.appendChild(a4el('div', 'a4-hint', b.say));
+      return box;
+    }
+    if (t === 'problem') {
+      /* حل المسألة على الورق: نص كبير، مخطط فارغ، خانات عمليات فارغة،
+         سطر للحل بجملة — بلا اقتراحات وبلا أجوبة */
+      box.appendChild(a4el('div', 'a4-prob-text', b.text || b.prompt || ''));
+      if (b.bar) {
+        var pbar = a4el('div', 'a4-prob-bar');
+        var pw = a4el('div', 'a4-prob-cell a4-prob-whole', 'الكل');
+        var pp1 = a4el('div', 'a4-prob-cell', 'الجزء 1');
+        var pp2 = a4el('div', 'a4-prob-cell', 'الجزء 2');
+        pbar.appendChild(pw); pbar.appendChild(pp1); pbar.appendChild(pp2);
+        box.appendChild(pbar);
+      }
+      (b.ops || []).forEach(function () {
+        var prow = a4el('div', 'a4-prob-op');
+        prow.appendChild(a4el('span', 'a4-prob-box', ''));
+        prow.appendChild(a4el('span', 'a4-prob-box a4-prob-sg', ''));
+        prow.appendChild(a4el('span', 'a4-prob-box', ''));
+        prow.appendChild(a4el('span', null, '='));
+        prow.appendChild(a4el('span', 'a4-prob-box', ''));
+        box.appendChild(prow);
+      });
+      /* الجملة مكتوبة جاهزة، والتلميذ يملأ فقط خانة النتيجة */
+      var _sent = a4el('div', 'a4-prob-sent');
+      _sent.appendChild(a4el('span', null, 'الحل بجملة: '));
+      var _ex = (b.sentence && b.sentence.example) || '';
+      var _val = b.sentence ? String(b.sentence.value) : '';
+      var _parts = _val && _ex.indexOf(_val) >= 0 ? _ex.split(_val) : [_ex, ''];
+      _sent.appendChild(a4el('span', null, _parts[0]));
+      _sent.appendChild(a4el('span', 'a4-prob-sent-box', ''));
+      _sent.appendChild(a4el('span', null, _parts.slice(1).join(_val)));
+      box.appendChild(_sent);
       return box;
     }
     if (t === 'opwrite') {
@@ -2557,6 +2844,36 @@
       return box;
     }
     if (t === 'fill' || t === 'nline' || t === 'vsetup' || t === 'chain') {
+      /* الحساب الذهني على الورق: شبكة صارمة كالشاشة — العمليات جنبًا إلى
+         جنب، = وحدة تحت وحدة، وخانات الأجوبة خانة تحت خانة */
+      var _mLines = String(b.prompt || '').split('\n');
+      var _mOps = t === 'fill' && _mLines.length >= 4 && _mLines.every(function (l) {
+        return /^[\d\s+\-\u00D7x*\u00F7/=.,]+(?:_{2,}|\{\d*\})\s*$/.test(l.trim());
+      });
+      var _mTxt = t === 'fill' && !_mOps && _mLines.length >= 1 && _mLines.length <= 3 &&
+        _mLines.every(function (l) {
+          return /^(?:ضِعْفُ|ضعف|نِصْفُ|نصف)\s+العدد\s+\d+\s+هو\s*(?:_{2,}|\{\d*\})\s*$/.test(l.trim());
+        });
+      if (_mOps || _mTxt) {
+        box.appendChild(a4stem('', b));
+        var _mg = a4el('div', _mOps ? 'a4-ops' : 'a4-mental');
+        if (_mOps) _mg.dir = 'ltr';
+        _mLines.forEach(function (l) {
+          var _parts = l.split(/\{\d*\}|_{2,}/);
+          var _row = a4el('div', _mOps ? 'a4-op-line' : 'a4-mental-line');
+          if (_mOps) {
+            var _eq = /^(.*?)\s*(=)\s*$/.exec(_parts[0] || '');
+            _row.appendChild(a4el('span', 'a4-op-expr', _eq ? _eq[1].trim() : (_parts[0] || '').trim()));
+            _row.appendChild(a4el('span', 'a4-op-eq', '='));
+          } else {
+            _row.appendChild(a4el('span', 'a4-mental-txt', (_parts[0] || '').trim()));
+          }
+          _row.appendChild(a4el('span', 'a4-op-ans', ''));
+          _mg.appendChild(_row);
+        });
+        box.appendChild(_mg);
+        return box;
+      }
       /* le trou s'imprime en pointilles, pas en « {} » */
       var fillP = String(b.prompt || '');
       if (/\{\d*\}|_{2,}/.test(fillP)) {
@@ -2564,7 +2881,7 @@
         Object.keys(b).forEach(function (k) { bb[k] = b[k]; });
         bb.prompt = fillP.replace(/\{\d*\}|_{2,}/g, ' .......... ');
         /* une operation imprimee reste de gauche a droite, sinon le texte RTL la renverse */
-        if (/^[\s\d\u0660-\u0669+\-\u2212\u2013\u2014\u00D7x\u00F7\/=.]+$/.test(bb.prompt)) {
+        if (/^[\s\d\u0660-\u0669+\-\u2212\u2013\u2014\u00D7x\u00F7\/=.a-zA-Z\u00B2]+$/.test(bb.prompt)) {
           bb.prompt = '\u2066' + bb.prompt.replace(/^\s+|\s+$/g, '') + '\u2069';
         }
         box.appendChild(a4stem(bb.prompt, bb));
@@ -2596,8 +2913,37 @@
       box.appendChild(a4lines(2));
       return box;
     }
+    if (t === 'vop') {
+      /* العملية العمودية على الورق: دوائر الحمل، العددان، الخط، خانات النتيجة.
+         التعليمة المكررة تُطبع مرة واحدة في رأس التمرين (hidePrompt). */
+      if (b.prompt && !hidePrompt) box.appendChild(a4stem(b.prompt, b));
+      else box.appendChild(a4stem('', b));
+      var vA = String(b.a), vB = String(b.b), vR = String(b.answer);
+      var vn = Math.max(vA.length, vB.length, vR.length);
+      var vopEl = a4el('div', 'a4-vop');
+      vopEl.dir = 'ltr';
+      vopEl.style.gridTemplateColumns = '6mm repeat(' + vn + ', 8mm)';
+      var vSub = (b.op === '\u2212' || b.op === '-');
+      vopEl.appendChild(a4el('span', 'a4-vop-sign', ''));
+      for (var vc = 0; vc < vn; vc++)
+        vopEl.appendChild(a4el('span', vSub ? 'a4-vop-borrow' : 'a4-vop-carry', ''));
+      function vline(str, sign) {
+        vopEl.appendChild(a4el('span', 'a4-vop-sign', sign || ''));
+        var pad = String(str).padStart(vn, ' ');
+        for (var vi = 0; vi < vn; vi++) vopEl.appendChild(a4el('span', 'a4-vop-d', pad[vi].trim()));
+      }
+      vline(vA, '');
+      vline(vB, b.op === '+' ? '+' : (b.op === '\u00D7' || b.op === 'x' || b.op === '*') ? '\u00D7' : '\u2212');
+      vopEl.appendChild(a4el('div', 'a4-vop-rule', ''));
+      vopEl.appendChild(a4el('span', 'a4-vop-sign', ''));
+      var padR = vR.padStart(vn, ' ');
+      for (var vr = 0; vr < vn; vr++)
+        vopEl.appendChild(a4el('span', padR[vr].trim() ? 'a4-vop-box' : 'a4-vop-d', ''));
+      box.appendChild(vopEl);
+      return box;
+    }
     /* type inconnu : enonce + une ligne pour repondre */
-    if (b.prompt || b.label) box.appendChild(a4stem(b.prompt || b.label));
+    if ((b.prompt || b.label) && !hidePrompt) box.appendChild(a4stem(b.prompt || b.label));
     box.appendChild(a4lines(1));
     return box;
   }
@@ -2624,13 +2970,17 @@
     br.appendChild(a4el('span', 'a4-dot', 'ر'));
     var bt = document.createElement('div');
     bt.appendChild(a4el('div', 'a4-brand-t', 'المدرسة الرائدة'));
-    bt.appendChild(a4el('div', 'a4-brand-s', window.RAIDA_LANG === 'fr' ? '2e année primaire' : 'المستوى الثاني ابتدائي'));
+    bt.appendChild(a4el('div', 'a4-brand-s', window.RAIDA_LANG === 'fr'
+      ? (n === 12 ? '4e année primaire' : '2e année primaire')
+      : (n === 12 ? 'المستوى الرابع ابتدائي' : n === 7 ? 'المستوى الثالث ابتدائي' : 'المستوى الثاني ابتدائي')));
     br.appendChild(bt);
     band.appendChild(br);
     var bm = document.createElement('div');
     bm.className = 'a4-band-m';
     bm.appendChild(a4el('div', 'a4-title', m.title));
-    bm.appendChild(a4el('div', 'a4-sub', window.RAIDA_LANG === 'fr' ? ('Période ' + n + ' · Français') : ('المرحلة ' + n + ' · ' + s.name)));
+    bm.appendChild(a4el('div', 'a4-sub', window.RAIDA_LANG === 'fr'
+      ? ((n === 12 ? 'Période 2' : 'Période ' + n) + ' · Français')
+      : ((n === 12 ? 'المرحلة الثانية' : 'المرحلة ' + n) + ' · ' + s.name)));
     band.appendChild(bm);
     hd.appendChild(band);
     var who = document.createElement('div');
@@ -2656,6 +3006,21 @@
       if (frSheet) { sh.setAttribute('dir', 'ltr'); sh.style.textAlign = 'left'; sh.style.borderRight = '0'; sh.style.borderLeft = '1.2mm solid var(--accent,#0f2a5c)'; }
       sh.textContent = (sec.code ? sec.code + ' · ' : '') + sec.title;
       items.push({ el: sh, head: true });
+      /* تعليمة مكررة في أسئلة متتالية: مرة واحدة تحت عنوان التمرين */
+      var pHide = {};
+      for (var pri = 0; pri < sec.blocks.length; pri++) {
+        var pp = String(sec.blocks[pri].prompt || '').trim();
+        if (!pp || /\{\d*\}|_{2,}/.test(pp)) continue;
+        var prj = pri;
+        while (prj + 1 < sec.blocks.length &&
+               String(sec.blocks[prj + 1].prompt || '').trim() === pp) prj++;
+        if (prj > pri) {
+          var pin = a4el('div', 'a4-instr', pp);
+          items.push({ el: pin, head: true });
+          for (var prk = pri; prk <= prj; prk++) pHide[sec.blocks[prk].id] = 1;
+          pri = prj;
+        }
+      }
       var buf = [];
       function flush() {
         if (!buf.length) return;
@@ -2686,13 +3051,39 @@
           bi++;
           continue;
         }
-        buf.push(printBlock(b));
+        buf.push(printBlock(b, !!pHide[b.id]));
         lastSub = null;
         var keep = PLAIN[b.t] && next && PLAIN[next.t];
         if (!keep) flush();
       }
       flush();
     });
+    /* طباعة مضغوطة: الأسئلة القصيرة المتتالية في عمودين لاستغلال الورقة */
+    var PAIR = { choice: 1, multi: 1, tf: 1, check: 1, fill: 1, dictation: 1, cells: 1, sortx: 1, order: 1, cloze: 1, link: 1, vop: 1 };
+    for (var _ei = 0; _ei + 2 < items.length; _ei++) {
+      var _ids = [0, 1, 2].map(function (k) { return items[_ei + k].el.getAttribute && items[_ei + k].el.getAttribute('data-bid') || ''; });
+      if (/^math4-m\d-s16-b4$/.test(_ids[0]) && /^math4-m\d-s16-b5$/.test(_ids[1]) && /^math4-m\d-s16-b6$/.test(_ids[2])) {
+        var _tmp = items[_ei + 1]; items[_ei + 1] = items[_ei + 2]; items[_ei + 2] = _tmp;
+        items[_ei + 2].el.setAttribute('data-full', '1');
+      }
+    }
+    function pairable(it) {
+      if (it.head || it.group || !it.el.classList || !it.el.classList.contains('a4-item')) return false;
+      if (!PAIR[it.el.getAttribute('data-pt')] || it.el.getAttribute('data-full')) return false;
+      if (it.el.querySelector('img,svg')) return false;
+      return (it.el.textContent || '').length <= 300;
+    }
+    var paired = [];
+    for (var pi2 = 0; pi2 < items.length; pi2++) {
+      if (pairable(items[pi2]) && pi2 + 1 < items.length && pairable(items[pi2 + 1])) {
+        var pr = document.createElement('div');
+        pr.className = 'a4-pair';
+        pr.appendChild(items[pi2].el); pr.appendChild(items[pi2 + 1].el);
+        paired.push({ el: pr, head: false, group: true });
+        pi2++;
+      } else paired.push(items[pi2]);
+    }
+    items = paired;
     items.forEach(function (it) { if (!it.head) sheet.appendChild(it.el); });
 
     root.appendChild(sheet);
@@ -2717,154 +3108,21 @@
     }));
   }
 
+  /* طباعة متدفقة: لا حاويات صفحات بارتفاع ثابت/أدنى ولا كسر قسري.
+     المحتوى واحد متدفق والمتصفح/الطابعة يقسمانه طبيعيًا؛ حاويات
+     .a4-page بارتفاع 283mm كانت تفيض على جهاز سفيان لصفحات فارغة
+     متناوبة (8 صفحات، تذييل «من 5»). لا تذييل بأرقام صفحات. */
   function paginate(doc) {
     var sheet = doc.sheet;
-    /* sur une fiche de lecture, un groupe peut se couper entre l'image et son texte */
-    var splitImg = !!(doc.m && doc.m.nomarks);
     sheet.innerHTML = '';
-
-    var pages = [];
-    var cur = document.createElement('div');
-    cur.className = 'a4-page';
-    sheet.appendChild(cur);
-    pages.push(cur);
-
-    /* marge de securite (~4 mm) : html2canvas ne doit jamais rogner la fin d'un bloc */
-    /* le pied de page est en position absolue : il ne compte pas dans le flux */
-    function lastFlow(p) {
-      var k = [].slice.call(p.children);
-      for (var i = k.length - 1; i >= 0; i--) {
-        if (!(k[i].classList && k[i].classList.contains('a4-foot'))) return k[i];
-      }
-      return null;
-    }
-    function full(p) {
-      var l = lastFlow(p);
-      if (!l) return false;
-      var pr = p.getBoundingClientRect(), lr = l.getBoundingClientRect();
-      return (lr.bottom - pr.top) > p.clientHeight - 15;
-    }
-    function newPage() {
-      var np = document.createElement('div');
-      np.className = 'a4-page';
-      sheet.appendChild(np);
-      pages.push(np);
-      cur = np;
-    }
-    /* un groupe qui ne tient pas peut se couper entre deux « unites »
-       (une consigne et ses images restent ensemble) */
-    function splitGroup(el) {
-      var kids = [].slice.call(el.children), i = 0, moved = 0;
-      for (; i < kids.length; i++) {
-        cur.appendChild(kids[i]);
-        if (full(cur)) {
-          /* on le remet a sa place dans le groupe : il ne doit pas se perdre */
-          cur.removeChild(kids[i]);
-          el.insertBefore(kids[i], kids[i + 1] || null);
-          break;
-        }
-        moved++;
-      }
-      if (!moved) return false;
-      newPage();
-      for (; i < kids.length; i++) place({ el: kids[i], head: false });
-      return true;
-    }
-
-    function place(it) {
-      cur.appendChild(it.el);
-      if (!full(cur)) return;
-      if (cur.children.length > 1) {
-        cur.removeChild(it.el);
-        if (it.el.classList && it.el.classList.contains('a4-group') && it.el.children.length > 1 &&
-            (it.el.querySelector(':scope > .a4-sub') || (splitImg && it.el.querySelector(':scope > .a4-img'))) &&
-            splitGroup(it.el)) return;
-        newPage();
-        place(it);
-        return;
-      }
-      /* le bloc seul est plus haut qu'une page : on le detaille */
-      if (it.el.classList && (it.el.classList.contains('a4-group') || it.el.classList.contains('a4-sub')) && it.el.children.length > 1) {
-        cur.removeChild(it.el);
-        var kids = [].slice.call(it.el.children);
-        kids.forEach(function (k) { place({ el: k, head: false }); });
-      }
-    }
-    doc.items.forEach(place);
-
-    /* deux passes liees : un titre de section ne reste pas seul en bas de page,
-       et aucune page ne depasse la hauteur utile */
-    function moveHeads() {
-      var ch = false;
-      for (var i = 0; i < pages.length - 1; i++) {
-        var p = pages[i], nx = pages[i + 1];
-        while (p.children.length > 1) {
-          var last = p.lastElementChild;
-          if (!last || !last.classList) break;
-          var prev = last.previousElementSibling;
-          var alone = last.classList.contains('a4-sec');
-          var pair = last.classList.contains('a4-note') && prev &&
-            prev.classList.contains('a4-sec');
-          if (!alone && !pair) break;
-          nx.insertBefore(last, nx.firstChild);
-          if (pair) nx.insertBefore(prev, nx.firstChild);
-          ch = true;
-        }
-      }
-      return ch;
-    }
-    function bottomOf(p) {
-      var l = lastFlow(p);
-      if (!l) return 0;
-      return l.getBoundingClientRect().bottom - p.getBoundingClientRect().top;
-    }
-    function repair() {
-      var ch = false;
-      for (var pi = 0; pi < pages.length; pi++) {
-        var pg = pages[pi];
-        while (pg.children.length > 1 && bottomOf(pg) > pg.clientHeight - 15) {
-          var lastEl = pg.lastElementChild;
-          var nx2 = pages[pi + 1];
-          if (!nx2) {
-            nx2 = document.createElement('div');
-            nx2.className = 'a4-page';
-            sheet.appendChild(nx2);
-            pages.push(nx2);
-          }
-          nx2.insertBefore(lastEl, nx2.firstChild);
-          ch = true;
-        }
-      }
-      return ch;
-    }
-    for (var rp = 0; rp < 8; rp++) {
-      var a = moveHeads(), b = repair();
-      if (!a && !b) break;
-    }
-
-    /* page vide eventuelle */
-    pages = pages.filter(function (p) { return p.children.length > 0; });
-    function easternNum(n) {
-      return String(n).replace(/[0-9]/g, function (d) { return EASTERN.charAt(+d); });
-    }
-    pages.forEach(function (p, i) {
-      if (i === pages.length - 1) p.classList.add('a4-last');
-      /* pied de page discret, chiffres arabes orientaux */
-      var ft = document.createElement('div');
-      ft.className = 'a4-foot';
-      ft.setAttribute('dir', window.RAIDA_LANG === 'fr' ? 'ltr' : 'rtl');
-      if (window.RAIDA_LANG === 'fr') { ft.style.direction = 'ltr'; ft.style.textAlign = 'center'; }
-      ft.textContent = window.RAIDA_LANG === 'fr' ? ('Page ' + (i + 1) + ' / ' + pages.length)
-        : ('\u200Fصفحة\u200F ' + easternNum(i + 1) + ' \u200Fمن\u200F ' + easternNum(pages.length));
-      p.appendChild(ft);
-    });
-    doc.pages = pages;
+    doc.items.forEach(function (it) { sheet.appendChild(it.el); });
+    doc.pages = [sheet];
     return doc;
   }
 
   function pdfOpts(name) {
     return {
-      margin: [15, 15, 15, 15],
+      margin: [7, 7, 7, 7],
       filename: name,
       image: { type: 'jpeg', quality: 0.95 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
@@ -2888,7 +3146,7 @@
     if (b && typeof b.print === 'function') return b;
     return null;
   }
-  function canPrint() { return !!(printBridge() || window.html2pdf); }
+  function canPrint() { return true; } /* بلا جسر/مكتبة: نسخة طباعة داخل الصفحة */
 
   /* les regles .a4-* de la feuille de style, pour un document autonome */
   function a4css() {
@@ -2916,7 +3174,7 @@
       return v ? k + ':' + v : '';
     }).filter(Boolean).join(';') + '}';
   }
-  var A4_CSS = ".a4-root{position:static;width:180mm;background:#fff;color:var(--ink,#12203a); direction:rtl;text-align:right;font-family:inherit} .a4-sheet{width:180mm;background:#fff} /* bandeau : celui de l'application, pose sur la feuille */ .a4-head{margin-bottom:2.6mm} .a4-band{display:flex;align-items:center;justify-content:space-between;gap:4mm; background:var(--navy,#0f2a5c);color:#fff;border-radius:3mm;padding:3mm 4mm; border-bottom:1mm solid var(--gold,#f2b705)} .a4-brand{display:flex;align-items:center;gap:2.6mm} .a4-dot{width:8mm;height:8mm;border-radius:2.4mm;background:var(--gold,#f2b705); color:var(--navy,#0f2a5c);font-weight:800;font-size:11pt;display:flex; align-items:center;justify-content:center;flex:none} .a4-brand-t{font-weight:800;font-size:11pt;line-height:1.2} .a4-brand-s{font-size:8pt;opacity:.85} .a4-band-m{text-align:left} .a4-title{font-size:13pt;font-weight:800;line-height:1.25} .a4-sub{font-size:8.5pt;opacity:.9;margin-top:.4mm} .a4-who{display:flex;gap:3mm;align-items:flex-end;margin-top:2.4mm;font-size:9.5pt; background:#fff;border:.3mm solid var(--line,#e6e1d5);border-radius:2.6mm;padding:2mm 3mm} .a4-lab{font-weight:700} .a4-blank{flex:1;border-bottom:.3mm dotted var(--muted,#5c6a82);height:4.6mm;min-width:28mm} .a4-page{width:180mm;height:266mm;overflow:hidden;page-break-after:always;break-after:page;position:relative} .a4-foot{position:absolute;left:0;right:0;bottom:4.5mm;text-align:center;font-size:8pt;color:var(--muted,#5c6a82);direction:rtl;unicode-bidi:isolate} .a4-page.a4-last{page-break-after:auto;break-after:auto} /* titre de section : pastille de couleur comme dans l'application */ .a4-sec{font-size:10.5pt;font-weight:800;margin:2.4mm 0 1.2mm;padding:1.5mm 3mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); border-right:1.2mm solid var(--accent,#0f2a5c);border-radius:2mm; page-break-after:avoid;break-after:avoid} /* chaque question : une carte blanche, coins arrondis, filet clair */ .a4-item{background:#fff;border:.3mm solid var(--line,#e6e1d5);border-radius:2.6mm; padding:2.2mm 2.8mm;margin:1.8mm 0;page-break-inside:avoid;break-inside:avoid} .a4-note{font-size:9.5pt;line-height:1.6;margin:1.2mm 0;white-space:pre-line} .a4-note.big{background:var(--accent-soft,#e7ecf7);border-radius:2mm;padding:2mm 2.6mm} .a4-text h3{font-size:11pt;margin:0 0 1.2mm;color:var(--accent,#0f2a5c)} .a4-text p{font-size:9.8pt;line-height:1.85;margin:0;white-space:pre-line;text-align:justify} .a4-art-wrap{margin:1.6mm 0} .a4-art{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0} .a4-art>img{width:38mm;height:38mm;display:block;border-radius:2.4mm;background:transparent} .a4-q{font-size:9.8pt;font-weight:700;line-height:1.6;margin-bottom:1mm} .a4-num{display:inline-flex;width:5.6mm;height:5.6mm;border-radius:1.6mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); font-weight:800;font-size:8.5pt;align-items:center;justify-content:center; vertical-align:middle;margin-left:1.4mm} .a4-say{display:inline-flex;align-items:center;justify-content:center;min-width:5.6mm; height:5.6mm;padding:0 1.2mm;border:.3mm solid var(--accent,#0f2a5c);border-radius:1.6mm; color:var(--accent,#0f2a5c);font-size:8pt;vertical-align:middle;margin-right:1.4mm} .a4-opt{display:flex;gap:2mm;align-items:flex-start;font-size:9.8pt;line-height:1.65;margin:.6mm 0} .a4-key{font-weight:800;min-width:4mm;color:var(--accent,#0f2a5c)} .a4-opt-t{flex:1} .a4-box{display:inline-block;width:3.4mm;height:3.4mm;border:.3mm solid var(--muted,#5c6a82); flex:none;margin-top:1.1mm;border-radius:.6mm} .a4-lines{margin:1mm 0 0} .a4-line{height:6.6mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-cloze{display:flex;gap:3mm;align-items:center;margin:1.2mm 0} .a4-cloze-art{width:24mm;flex:none} .a4-cloze-art>img{width:24mm;height:24mm;display:block;border-radius:2mm;background:transparent} .a4-cloze .sen{font-size:9.8pt;line-height:1.9;flex:1} .a4-blank{display:inline-block;min-width:24mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-bank{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0 1.2mm} .a4-chip{border:.28mm solid var(--accent,#0f2a5c);color:var(--accent,#0f2a5c); border-radius:1.6mm;padding:.5mm 2.2mm;font-size:9.2pt;background:var(--accent-soft,#e7ecf7)} .a4-tiles{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0} .a4-tile{border:.28mm solid var(--line,#e6e1d5);border-radius:1.6mm;padding:.7mm 2.4mm;font-size:9.8pt} .a4-hint{font-size:9pt;color:var(--muted,#5c6a82);margin-top:1mm} .a4-tap{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0 0} .a4-tap-cell{width:38mm;text-align:center} .a4-tap-art>img{width:38mm;height:38mm;display:block;object-fit:contain;border-radius:2.4mm;background:transparent} .a4-link{display:flex;gap:6mm;justify-content:space-between;margin:1.2mm 0} .a4-link-col{flex:1} .a4-link-row{font-size:9.8pt;line-height:1.9;display:flex;align-items:center;gap:2mm} .a4-link-row>img{border-radius:1.6mm;background:transparent} .a4-zone{display:flex;align-items:flex-end;gap:2mm;margin:1.6mm 0} .a4-zone-h{font-weight:800;font-size:9.8pt} .a4-zone-line{flex:1;border-bottom:.28mm dotted var(--muted,#5c6a82);height:5mm} .a4-tap-cell .a4-box{margin:1.2mm auto 0;display:block} .a4-list div{font-size:9.8pt;line-height:1.8} .a4-sub{display:block} .a4-pic{margin:1.2mm 0;display:flex;justify-content:center} .a4-shq{display:flex;gap:1.6mm;flex-wrap:wrap;justify-content:center;margin:1.6mm 0;direction:ltr} .a4-shq-cell{width:12mm;height:12mm;border:.3mm solid var(--line,#e6e1d5);border-radius:2.2mm;background:#fff;display:flex;align-items:center;justify-content:center} .a4-shq-cell.a4-shq-ask{border-color:var(--accent,#0f2a5c);color:var(--accent,#0f2a5c);font-weight:800;font-size:13pt} .a4-shq-cell.a4-shq-blank{border-style:dashed;border-color:var(--accent,#0f2a5c);background:var(--accent-soft,#e7ecf7)} .a4-shq-img{display:flex;align-items:center;justify-content:center} .a4-shq-opts{display:flex;gap:4mm;justify-content:center;margin-top:2mm;direction:ltr} .a4-shq-opt{display:flex;flex-direction:column;align-items:center;gap:1mm} .a4-shq-opt .a4-box{margin:0} .a4-op{display:flex;align-items:center;gap:2.5mm;direction:rtl;justify-content:flex-start;margin:1.2mm 0} .a4-op.a4-op2{direction:ltr} .a4-opbox{display:inline-block;width:14mm;height:8.4mm;border:.3mm solid var(--muted,#5c6a82);border-radius:1.8mm;background:#fff} .a4-opbox.a4-opsg{width:8mm} .a4-opbox.a4-opop{width:32mm} .a4-opbox.a4-opans{width:16mm} .a4-opeq{font-weight:800;font-size:11pt} .a4-root.a4-ltr{direction:ltr;text-align:left} .a4-root.a4-ltr .a4-band-m{text-align:right} .a4-root.a4-ltr .a4-foot{direction:ltr} .a4-root.a4-ltr .a4-num{margin-left:0;margin-right:1.4mm} .a4-root.a4-ltr .a4-say{margin-right:0;margin-left:1.4mm} .a4-root.a4-ltr .a4-op{direction:ltr} .a4-root.a4-ltr .a4-opt{flex-direction:row}";
+  var A4_CSS = ".a4-root{position:static;width:auto;max-width:196mm;margin:0 auto;background:#fff;color:var(--ink,#12203a); direction:rtl;text-align:right;font-family:inherit} .a4-sheet{width:auto;background:#fff} /* bandeau : celui de l'application, pose sur la feuille */ .a4-head{margin-bottom:1mm} .a4-band{display:flex;align-items:center;justify-content:space-between;gap:4mm; background:var(--navy,#0f2a5c);color:#fff;border-radius:2.4mm;padding:2mm 3mm; border-bottom:1mm solid var(--gold,#f2b705)} .a4-brand{display:flex;align-items:center;gap:2.6mm} .a4-dot{width:8mm;height:8mm;border-radius:2.4mm;background:var(--gold,#f2b705); color:var(--navy,#0f2a5c);font-weight:800;font-size:11pt;display:flex; align-items:center;justify-content:center;flex:none} .a4-brand-t{font-weight:800;font-size:11pt;line-height:1.2} .a4-brand-s{font-size:8pt;opacity:.85} .a4-band-m{text-align:left} .a4-title{font-size:12pt;font-weight:800;line-height:1.25} .a4-sub{font-size:8.5pt;opacity:.9;margin-top:.4mm} .a4-who{display:flex;gap:3mm;align-items:flex-end;margin-top:1.6mm;font-size:9pt; background:#fff;border:.3mm solid var(--line,#e6e1d5);border-radius:2.2mm;padding:1.2mm 2.4mm} .a4-lab{font-weight:700} .a4-blank{flex:1;border-bottom:.3mm dotted var(--muted,#5c6a82);height:4.6mm;min-width:28mm} .a4-page{width:auto;height:auto;min-height:0;overflow:visible;page-break-after:auto;break-after:auto} .a4-foot{display:none} .a4-page.a4-last{page-break-after:auto;break-after:auto} /* titre de section : pastille de couleur comme dans l'application */ .a4-sec{font-size:8.6pt;font-weight:800;margin:.7mm 0 .3mm;padding:.45mm 1.8mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); border-right:1.2mm solid var(--accent,#0f2a5c);border-radius:2mm; page-break-after:avoid;break-after:avoid} /* chaque question : une carte blanche, coins arrondis, filet clair */ .a4-item{background:#fff;border-bottom:.22mm solid var(--line,#e6e1d5);border-radius:0; padding:.4mm .7mm;margin:.15mm 0;page-break-inside:avoid;break-inside:avoid} .a4-note{font-size:8.4pt;line-height:1.32;margin:.4mm 0;white-space:pre-line} .a4-note.big{background:var(--accent-soft,#e7ecf7);border-radius:2mm;padding:2mm 2.6mm} .a4-text h3{font-size:11pt;margin:0 0 1.2mm;color:var(--accent,#0f2a5c)} .a4-text p{font-size:8.4pt;line-height:1.38;margin:0;white-space:pre-line;text-align:justify} .a4-art-wrap{margin:1.6mm 0} .a4-art{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0} .a4-art>img{width:22mm;height:22mm;display:block;border-radius:2.4mm;background:transparent} .a4-q{font-size:7.9pt;font-weight:700;line-height:1.22;margin-bottom:.2mm} .a4-num{display:inline-flex;width:4.4mm;height:4.4mm;border-radius:1.2mm; background:var(--accent-soft,#e7ecf7);color:var(--accent,#0f2a5c); font-weight:800;font-size:7.8pt;align-items:center;justify-content:center; vertical-align:middle;margin-left:1mm} .a4-say{display:inline-flex;align-items:center;justify-content:center;min-width:5.6mm; height:5.6mm;padding:0 1.2mm;border:.3mm solid var(--accent,#0f2a5c);border-radius:1.6mm; color:var(--accent,#0f2a5c);font-size:8pt;vertical-align:middle;margin-right:1.4mm} .a4-opt{display:flex;gap:1.2mm;align-items:flex-start;font-size:7.9pt;line-height:1.22;margin:.05mm 0} .a4-key{font-weight:800;min-width:4mm;color:var(--accent,#0f2a5c)} .a4-opt-t{flex:1} .a4-box{display:inline-block;width:3.4mm;height:3.4mm;border:.3mm solid var(--muted,#5c6a82); flex:none;margin-top:1.1mm;border-radius:.6mm} .a4-lines{margin:1mm 0 0} .a4-line{height:4.2mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-cloze{display:flex;gap:3mm;align-items:center;margin:1.2mm 0} .a4-cloze-art{width:24mm;flex:none} .a4-cloze-art>img{width:24mm;height:24mm;display:block;border-radius:2mm;background:transparent} .a4-cloze .sen{font-size:8.8pt;line-height:1.5;flex:1} .a4-blank{display:inline-block;min-width:24mm;border-bottom:.28mm dotted var(--muted,#5c6a82)} .a4-bank{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0 1.2mm} .a4-chip{border:.28mm solid var(--accent,#0f2a5c);color:var(--accent,#0f2a5c); border-radius:1.6mm;padding:.4mm 2mm;font-size:9pt;background:var(--accent-soft,#e7ecf7)} .a4-tiles{display:flex;gap:2mm;flex-wrap:wrap;margin:1mm 0} .a4-tile{border:.28mm solid var(--line,#e6e1d5);border-radius:1.4mm;padding:.4mm 1.7mm;font-size:8.8pt} .a4-hint{font-size:9pt;color:var(--muted,#5c6a82);margin-top:1mm} .a4-tap{display:flex;gap:3mm;justify-content:center;margin:1.2mm 0 0} .a4-tap-cell{width:22mm;text-align:center} .a4-tap-art>img{width:22mm;height:22mm;display:block;object-fit:contain;border-radius:2.4mm;background:transparent} .a4-link{display:flex;gap:6mm;justify-content:space-between;margin:1.2mm 0} .a4-link-col{flex:1} .a4-link-row{font-size:8.8pt;line-height:1.5;display:flex;align-items:center;gap:2mm} .a4-link-row>img{border-radius:1.6mm;background:transparent} .a4-zone{display:flex;align-items:flex-end;gap:2mm;margin:1.6mm 0} .a4-zone-h{font-weight:800;font-size:9.8pt} .a4-zone-line{flex:1;border-bottom:.28mm dotted var(--muted,#5c6a82);height:5mm} .a4-tap-cell .a4-box{margin:1.2mm auto 0;display:block} .a4-list div{font-size:9.3pt;line-height:1.6} .a4-sub{display:block}  /* طباعة مضغوطة: عمودان للأسئلة القصيرة واختيارات 2×2 (تقسيم HTML السابق: هامش 7mm) */ .a4-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 2mm;align-items:start} .a4-pair>.a4-item{margin:.25mm 0;min-width:0} .a4-opts2{display:flex;flex-wrap:wrap;gap:.1mm 2.4mm}.a4-opts2>.a4-opt{flex:1 1 43%;min-width:0} .a4-item img{max-width:100%} .a4-pic{margin:1.2mm 0;display:flex;justify-content:center} .a4-shq{display:flex;gap:1.6mm;flex-wrap:wrap;justify-content:center;margin:1.6mm 0;direction:ltr} .a4-shq-cell{width:12mm;height:12mm;border:.3mm solid var(--line,#e6e1d5);border-radius:2.2mm;background:#fff;display:flex;align-items:center;justify-content:center} .a4-shq-cell.a4-shq-ask{border-color:var(--accent,#0f2a5c);color:var(--accent,#0f2a5c);font-weight:800;font-size:13pt} .a4-shq-cell.a4-shq-blank{border-style:dashed;border-color:var(--accent,#0f2a5c);background:var(--accent-soft,#e7ecf7)} .a4-shq-img{display:flex;align-items:center;justify-content:center} .a4-shq-opts{display:flex;gap:4mm;justify-content:center;margin-top:2mm;direction:ltr} .a4-shq-opt{display:flex;flex-direction:column;align-items:center;gap:1mm} .a4-shq-opt .a4-box{margin:0} .a4-op{display:flex;align-items:center;gap:2.5mm;direction:rtl;justify-content:flex-start;margin:1.2mm 0} .a4-op.a4-op2{direction:ltr} .a4-opbox{display:inline-block;width:14mm;height:8.4mm;border:.3mm solid var(--muted,#5c6a82);border-radius:1.8mm;background:#fff} .a4-opbox.a4-opsg{width:8mm} .a4-opbox.a4-opop{width:32mm} .a4-opbox.a4-opans{width:16mm} .a4-opeq{font-weight:800;font-size:11pt} .a4-root.a4-ltr{direction:ltr;text-align:left} .a4-root.a4-ltr .a4-band-m{text-align:right} .a4-root.a4-ltr .a4-foot{direction:ltr} .a4-root.a4-ltr .a4-num{margin-left:0;margin-right:1.4mm} .a4-root.a4-ltr .a4-say{margin-right:0;margin-left:1.4mm} .a4-root.a4-ltr .a4-op{direction:ltr} .a4-root.a4-ltr .a4-opt{flex-direction:row} .a4-root.a4-ltr .a4-text p{text-align:left} .a4-instr{font-size:8.6pt;font-weight:800;color:var(--accent,#0f2a5c);margin:.6mm 0 1mm} .a4-vop{display:grid;gap:.8mm;direction:ltr;font-family:Arial,sans-serif;font-weight:800;font-size:13pt;justify-content:center;align-items:center;margin:1mm 0} .a4-vop-sign{display:block;width:6mm;text-align:center;line-height:1} .a4-vop-d{display:block;width:8mm;text-align:center;line-height:1.15} .a4-vop-carry{display:block;width:6mm;height:6mm;margin:0 auto;border:.35mm solid #e0453c;border-radius:50%} .a4-vop-borrow{display:block;width:7mm;height:6mm;margin:0 auto;border:.35mm solid #e0453c;border-radius:1.2mm} .a4-vop-rule{grid-column:1 / -1;border-top:.55mm solid currentColor;margin:.4mm 0} .a4-vop-box{display:block;width:8mm;height:9mm;border:.35mm solid var(--muted,#5c6a82);border-radius:1.4mm;background:#fff} .a4-ops{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.6mm 8mm;direction:ltr;margin:1mm 0} .a4-op-line{display:grid;grid-template-columns:minmax(0,1fr) 5mm 16mm;align-items:center;column-gap:1.6mm;font-family:Arial,sans-serif;font-weight:800;font-size:11pt;font-variant-numeric:tabular-nums} .a4-op-expr{text-align:right;white-space:nowrap} .a4-op-eq{text-align:center} .a4-op-ans{display:block;height:7.5mm;border:.35mm solid var(--muted,#5c6a82);border-radius:1.4mm;background:#fff} .a4-mental{display:grid;gap:1.6mm;margin:1mm 0} .a4-mental-line{display:grid;grid-template-columns:minmax(0,1fr) 16mm;align-items:center;column-gap:2mm;font-weight:800;font-size:10.5pt} .a4-mental-txt{text-align:left;white-space:nowrap} .a4-prob-sent{display:flex;flex-wrap:nowrap;white-space:nowrap;align-items:center;gap:2mm;border-bottom:none;min-height:0;font-size:10.5pt;line-height:1.6} .a4-prob-sent-box{display:inline-block;flex:none;width:16mm;height:8mm;border:.35mm solid var(--muted,#5c6a82);border-radius:1.4mm;background:#fff} .a4-cmp{display:flex;align-items:center;justify-content:center;gap:4mm;direction:ltr;font-family:Arial,sans-serif;font-weight:800;font-size:12pt;margin:1mm 0} .a4-cmp-box{display:inline-block;width:11mm;height:9mm;border:.35mm solid var(--muted,#5c6a82);border-radius:1.4mm;background:#fff} .a4-q.a4-big-num{font-size:10pt;line-height:1.45}";
   function sheetHTML(doc) {
     var clone = doc.sheet.cloneNode(true);
     /* la feuille de style de l'application est liee par son chemin relatif :
@@ -2930,10 +3188,10 @@
       '<link rel="stylesheet" href="assets/css/app.css">' +
       '<style>' + a4vars() + A4_CSS + a4css() +
       'html,body{margin:0;padding:0;background:#fff;color:#12203a}' +
-      '@page{size:A4;margin:0}' +
-      '.a4-root,.a4-sheet{width:210mm}.a4-page{width:210mm;height:297mm;padding:15mm;' +
-      'box-sizing:border-box;overflow:hidden;page-break-after:always;break-after:page}' +
-      '.a4-page.a4-last{page-break-after:auto;break-after:auto}' +
+      '@page{size:A4;margin:7mm}' +
+      '.a4-root,.a4-sheet{width:auto;max-width:none;margin:0;padding:0}' +
+      '.a4-item,.a4-pair{break-inside:avoid;page-break-inside:avoid}' +
+      '.a4-sec{break-after:avoid;page-break-after:avoid}' +
       'body.a4-mode #app{display:none}' +
       '</style></head><body class="a4-mode">' + clone.outerHTML + '</body></html>';
   }
@@ -2975,61 +3233,91 @@
     return null;
   }
 
+  /* نسخة طباعة نظيفة داخل الصفحة: زر رجوع وزر طباعة النظام.
+     تنفع حين يمنع عارض الملفات الطباعة أو تغيب مكتبة PDF (الملف المستقل). */
+  function showPrintView(doc) {
+    document.body.classList.add('print-view');
+    var bar = document.createElement('div');
+    bar.className = 'print-bar';
+    var back = document.createElement('button'); back.type = 'button';
+    back.textContent = window.RAIDA_LANG === 'fr' ? '← Retour' : 'رجوع ←';
+    back.onclick = function () { bar.remove(); document.body.classList.remove('print-view'); cleanPrint(); };
+    var pr = document.createElement('button'); pr.type = 'button'; pr.className = 'print-go';
+    pr.textContent = window.RAIDA_LANG === 'fr' ? '🖨️ Imprimer / PDF' : '🖨️ طباعة / حفظ PDF';
+    pr.onclick = function () {
+      try { window.print(); } catch (e) { }
+      note('إذا لم تفتح الطباعة في هذا العارض، افتح الملف في متصفح كروم ثم اطبع من هنا.');
+    };
+    var hint = document.createElement('span'); hint.className = 'print-hint';
+    hint.textContent = window.RAIDA_LANG === 'fr' ? 'Feuille sans réponses' : 'ورقة بلا إجابات — جاهزة للطباعة';
+    bar.appendChild(back); bar.appendChild(hint); bar.appendChild(pr);
+    document.body.appendChild(bar);
+    window.scrollTo(0, 0);
+    return 'print-view';
+  }
+  function showWaraqaView(html) {
+    document.body.classList.add('print-view');
+    var wrap = document.createElement('div'); wrap.className = 'print-frame-wrap';
+    var fr = document.createElement('iframe'); fr.className = 'print-frame';
+    fr.setAttribute('title', 'ورقة للطباعة');
+    fr.srcdoc = html;
+    wrap.appendChild(fr); document.body.appendChild(wrap);
+    var bar = document.createElement('div'); bar.className = 'print-bar';
+    var back = document.createElement('button'); back.type = 'button'; back.textContent = 'رجوع ←';
+    back.onclick = function () { bar.remove(); wrap.remove(); document.body.classList.remove('print-view'); };
+    var pr = document.createElement('button'); pr.type = 'button'; pr.className = 'print-go';
+    pr.textContent = '🖨️ طباعة / حفظ PDF';
+    pr.onclick = function () {
+      try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { try { window.print(); } catch (e2) { } }
+      note('إذا لم تفتح الطباعة في هذا العارض، افتح الملف في متصفح كروم ثم اطبع من هنا.');
+    };
+    bar.appendChild(back); bar.appendChild(pr); document.body.appendChild(bar);
+    window.scrollTo(0, 0);
+    return 'print-view';
+  }
+
   function printModel(sid, mi) {
     if (window.RAIDA_STOP_SPEAK) window.RAIDA_STOP_SPEAK();
     window.RAIDA_LANG = (DATA[sid] && DATA[sid].lang === 'fr') ? 'fr' : 'ar';
     var br = printBridge();
     var wqdoc = waraqaSheet(sid, mi);
+    if (wqdoc && !br) return Promise.resolve(showWaraqaView(wqdoc));
     if (br && wqdoc) {
       var m0 = stageModels(DATA[sid], S.stage || 1)[mi];
       var nm = 'raida-' + ((m0 && m0.id) || 'modele') + '.pdf';
-      try { br.print(wqdoc, nm); } catch (e) { }
-      return Promise.resolve(nm);
-    }
-    if (!br && !window.html2pdf) {
-      note('الطباعة غير متاحة في هذه النسخة.');
-      return Promise.resolve(null);
+      try { br.print(wqdoc, nm); return Promise.resolve(nm); }
+      catch (e) { return Promise.resolve(showWaraqaView(wqdoc)); }
     }
     return preparePrint(sid, mi).then(function (doc) {
       var name = 'raida-' + (doc.m.id || 'modele') + '.pdf';
       if (br) {
         var html = sheetHTML(doc);
-        cleanPrint();
-        try { br.print(html, name); } catch (e) { }
-        return name;
+        try { br.print(html, name); cleanPrint(); return name; }
+        catch (e) { return showPrintView(doc); }
       }
-      return runPrint(doc);
-    }).catch(function () {
+      if (window.html2pdf) {
+        return runPrint(doc).then(function (r) { return r || showPrintView(doc); })
+          .catch(function () { return showPrintView(doc); });
+      }
+      return showPrintView(doc);
+    }).catch(function (e) {
       cleanPrint();
+      note('تعذر تجهيز ورقة الطباعة.');
+      return null;
     });
   }
 
   function runPrint(doc) {
     return Promise.resolve().then(function () {
       var name = 'raida-' + (doc.m.id || 'modele') + '.pdf';
-      var first = doc.pages[0];
-      var w = first.offsetWidth, h = first.offsetHeight;
       var opts = pdfOpts(name);
-      opts.html2canvas = pageCanvasOpts(w, h);
-
-      /* page 1 : html2pdf la pose lui-meme (marge 15 mm, largeur 180 mm) */
-      var chain = window.html2pdf().set(opts).from(first).toPdf().get('pdf');
-      doc.pages.slice(1).forEach(function (p) {
-        chain = chain.then(function (pdf) {
-          return window.html2pdf().set(opts).from(p).toCanvas().get('canvas').then(function (c) {
-            pdf.addPage();
-            pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 15, 15, 180, 266);
-            return pdf;
-          });
-        });
-      });
-      return chain.then(function (pdf) {
-        pdf.save(name);
+      opts.pagebreak = { mode: ['css', 'legacy'], avoid: ['.a4-item', '.a4-pair', '.a4-sec', '.a4-head'] };
+      return window.html2pdf().set(opts).from(doc.sheet).save().then(function () {
         cleanPrint();
         return name;
       });
     }).catch(function () {
-      cleanPrint();
+      return null; /* printModel يعرض نسخة الطباعة داخل الصفحة */
     });
   }
   window.RAIDA_PRINT = printModel;
@@ -3039,7 +3327,7 @@
       var doc = buildPrint(sid, mi);
       return waitImgs(doc).then(function () {
         paginate(doc);
-        return { pages: doc.pages.length, sheetWidth: doc.sheet.offsetWidth, pageHeight: doc.pages[0].offsetHeight };
+        return { pages: null, sheetWidth: doc.sheet.offsetWidth, sheetHeight: doc.sheet.offsetHeight };
       });
     });
   };
@@ -3091,7 +3379,7 @@
     again.type = 'button';
     again.onclick = function () { S.ans = {}; viewModel(sid, mi); };
     bar.appendChild(again);
-    app.appendChild(bar);
+    hero.after(bar);
     window.scrollTo(0, 0);
   }
 

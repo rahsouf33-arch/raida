@@ -766,9 +766,30 @@
       row.appendChild(inp);
       wrap.appendChild(row);
     });
+    var field = wrap.querySelector('textarea, input');
+    if (field) {
+      field.value = st.val || '';
+      field.oninput = function () { st.val = field.value; if (onChange) onChange(); };
+    }
     wrap.appendChild(el('div', 'ar-tnote', NOTE));
-    return { el: wrap, credit: function () { return 0; }, answered: function () { return true; },
-             mark: function () { }, fix: function () { return ''; } };
+    function credit() {
+      var v = String(st.val || '').trim();
+      if (!v) return 0;                       /* إنتاج فارغ يخسر النقط */
+      if (!b.crit) return 0;                  /* بلا معايير: تنقيط الأستاذ */
+      var words = v.split(/\s+/).filter(Boolean).length;
+      var c = b.crit, score = 0, total = 0;
+      if (c.min) { total++; if (words >= c.min) score++; else score += words / c.min; }
+      (c.groups || []).forEach(function (g) {
+        total++;
+        var nv = v.replace(/[\u064B-\u0652]/g, '');
+        if (g.some(function (w) { return nv.indexOf(String(w).replace(/[\u064B-\u0652]/g, '')) >= 0; })) score++;
+      });
+      return total ? score / total : 0;
+    }
+    return { el: wrap, credit: credit,
+             answered: function () { return !!String(st.val || '').trim(); },
+             mark: function () { if (field) field.disabled = true; },
+             fix: function () { return b.model ? 'نموذج مقترح: ' + b.model : ''; } };
   };
 
 
@@ -864,7 +885,8 @@
   };
 
   /* ---------------- a written answer, marked by the teacher ----------- */
-  R.openfield = function (b) {
+  R.openfield = function (b, st, onChange) {
+    st = st || {};
     var wrap = el('div', 'ar-openfield');
     wrap.dir = 'rtl';
     
@@ -880,9 +902,30 @@
       inp.autocomplete = 'off';
       wrap.appendChild(inp);
     }
+    var field = wrap.querySelector('textarea, input');
+    if (field) {
+      field.value = st.val || '';
+      field.oninput = function () { st.val = field.value; if (onChange) onChange(); };
+    }
     wrap.appendChild(el('div', 'ar-tnote', NOTE));
-    return { el: wrap, credit: function () { return 0; }, answered: function () { return true; },
-             mark: function () { }, fix: function () { return ''; } };
+    function credit() {
+      var v = String(st.val || '').trim();
+      if (!v) return 0;                       /* إنتاج فارغ يخسر النقط */
+      if (!b.crit) return 0;                  /* بلا معايير: تنقيط الأستاذ */
+      var words = v.split(/\s+/).filter(Boolean).length;
+      var c = b.crit, score = 0, total = 0;
+      if (c.min) { total++; if (words >= c.min) score++; else score += words / c.min; }
+      (c.groups || []).forEach(function (g) {
+        total++;
+        var nv = v.replace(/[\u064B-\u0652]/g, '');
+        if (g.some(function (w) { return nv.indexOf(String(w).replace(/[\u064B-\u0652]/g, '')) >= 0; })) score++;
+      });
+      return total ? score / total : 0;
+    }
+    return { el: wrap, credit: credit,
+             answered: function () { return !!String(st.val || '').trim(); },
+             mark: function () { if (field) field.disabled = true; },
+             fix: function () { return b.model ? 'نموذج مقترح: ' + b.model : ''; } };
   };
 
   /* ---------------- dictation: listen, reveal, write ------------------ */
@@ -910,9 +953,30 @@
     ta.rows = 2; ta.dir = 'rtl';
     ta.placeholder = b.placeholder || 'أَكْتُبُ الْجُمْلَةَ هُنَا…';
     wrap.appendChild(ta);
+    var field = wrap.querySelector('textarea, input');
+    if (field) {
+      field.value = st.val || '';
+      field.oninput = function () { st.val = field.value; if (onChange) onChange(); };
+    }
     wrap.appendChild(el('div', 'ar-tnote', NOTE));
-    return { el: wrap, credit: function () { return 0; }, answered: function () { return true; },
-             mark: function () { }, fix: function () { return ''; } };
+    function credit() {
+      var v = String(st.val || '').trim();
+      if (!v) return 0;                       /* إنتاج فارغ يخسر النقط */
+      if (!b.crit) return 0;                  /* بلا معايير: تنقيط الأستاذ */
+      var words = v.split(/\s+/).filter(Boolean).length;
+      var c = b.crit, score = 0, total = 0;
+      if (c.min) { total++; if (words >= c.min) score++; else score += words / c.min; }
+      (c.groups || []).forEach(function (g) {
+        total++;
+        var nv = v.replace(/[\u064B-\u0652]/g, '');
+        if (g.some(function (w) { return nv.indexOf(String(w).replace(/[\u064B-\u0652]/g, '')) >= 0; })) score++;
+      });
+      return total ? score / total : 0;
+    }
+    return { el: wrap, credit: credit,
+             answered: function () { return !!String(st.val || '').trim(); },
+             mark: function () { if (field) field.disabled = true; },
+             fix: function () { return b.model ? 'نموذج مقترح: ' + b.model : ''; } };
   };
 
   /* ---------------- the listening passage, hidden behind the parent --- */

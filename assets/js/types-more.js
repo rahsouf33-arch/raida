@@ -17,15 +17,19 @@
     var wrap = el('div');
     var items = b.items;
     var imgs = b.images || [];
+    var hasPics = imgs.some(function (x) { return !!x; });
+    if (hasPics) wrap.className = 'ord-pics';
     function content(i) {
       if (imgs[i]) {
+        /* صورة ملونة والاسم مكتوب تحتها (طلب سفيان: «نديرو صورة أضع
+           الصابون ونديرو تحتها الاسم») — التلميذ يضغط الصورة بالترتيب */
+        var fig = el('span', 'ord-fig');
         var im = el('img');
         im.src = imgs[i];
         im.alt = items[i] || '';
-        im.style.maxHeight = '64px';
-        im.style.borderRadius = '10px';
-        im.style.display = 'block';
-        return im;
+        fig.appendChild(im);
+        if (items[i]) fig.appendChild(el('span', 'ord-cap', items[i]));
+        return fig;
       }
       return document.createTextNode(items[i] == null ? '' : items[i]);
     }
@@ -155,6 +159,7 @@
       },
       fix: function () {
         var alts = (b.alts && b.alts.length) ? b.alts : [items];
+        if (hasPics) return (FR() ? 'Ordre : ' : 'الترتيب: ') + alts[0].map(function (t, i) { return (i + 1) + '. ' + t; }).join(' ');
         return (FR() ? 'La phrase : ' : 'الجملة: ') + (alts[0].join(' '));
       }
     };
@@ -409,8 +414,8 @@
   R.text = function (b) {
     var box = el('div', 'passage');
     if (b.cls) box.classList.add(b.cls);
+    if (b.img) { var im = el('img'); im.src = b.img; im.alt = b.imgAlt || ''; box.appendChild(im); }
     if (b.title) box.appendChild(el('h3', null, b.title));
-    if (b.img) { var im = el('img'); im.src = b.img; im.alt = ''; box.appendChild(im); }
     var p = el('p');
     p.dir = b.dir || 'rtl';
     p.textContent = b.body || '';
@@ -440,6 +445,22 @@
       tx.dir = b.dir || 'rtl';
       tx.textContent = b.text;
       box.appendChild(tx);
+    }
+    return { el: box, credit: function () { return 0; }, answered: function () { return true; }, mark: function () { }, fix: function () { return ''; } };
+  };
+  /* oral reading: instruction + listen/replay, NO writing box, not
+     auto-scored (notée par la maîtresse, as in the original HTML) */
+  R.oral = function (b) {
+    var box = el('div', 'passage oral-block');
+    box.dir = b.dir || 'ltr';
+    box.appendChild(el('p', 'oral-prompt', b.prompt || ''));
+    if (b.note) box.appendChild(el('p', 'oral-note', b.note));
+    if (b.say) {
+      var btn = el('button', 'q-say', FR() ? '🔊 Écouter le texte' : '🔊 استمع إلى النص');
+      btn.type = 'button';
+      btn.style.marginTop = '10px';
+      btn.onclick = function () { window.RAIDA_SPEAK(b.say, b.lang || 'fr'); };
+      box.appendChild(btn);
     }
     return { el: box, credit: function () { return 0; }, answered: function () { return true; }, mark: function () { }, fix: function () { return ''; } };
   };
@@ -554,8 +575,8 @@
       box.style.fontSize = '.9rem';
       box.style.margin = '8px 0';
     }
-    box.textContent = b.body || b.text || '';
-    if (b.big) box.style.whiteSpace = 'pre-line';
+    box.textContent = b.body || b.text || b.prompt || '';
+    box.style.whiteSpace = 'pre-line'; if(!b.big && (b.prompt||'').length>120){box.style.fontSize='1rem';box.style.lineHeight='1.9';box.style.color='var(--ink)';}
     return { el: box, credit: function () { return 0; }, answered: function () { return true; }, mark: function () { }, fix: function () { return ''; } };
   };
 

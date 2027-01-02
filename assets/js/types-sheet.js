@@ -180,8 +180,8 @@
     var A = String(b.a), B = String(b.b), op = b.op === '-' ? '−' : '+';
     var res = String(op === '+' ? (b.a + b.b) : (b.a - b.b));
     var n = Math.max(A.length, B.length, res.length);
-    var box = el('div', 'vop');
-    box.style.gridTemplateColumns = '34px repeat(' + n + ', 46px)';
+    var box = el('div', 'vop vop-n' + Math.min(n, 6));
+    box.style.gridTemplateColumns = 'var(--vops,34px) repeat(' + n + ', var(--vopw,46px))';
     if (b.op === '-') {
       box.appendChild(el('div', 'cnote',
         'أَشْطُبُ الرَّقْمَ، وَأَكْتُبُ الْبَاقِيَ بِالْأَحْمَرِ فَوْقَهُ، ثُمَّ أُتِمُّ الطَّرْحَ.'));

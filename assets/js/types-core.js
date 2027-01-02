@@ -27,6 +27,10 @@
     return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[’`]/g, "'").replace(/[.,!?;:]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   R.norm = norm;
   R.normLatin = normLatin;
 
@@ -88,7 +92,10 @@
       p.appendChild(n);
     }
     var body = el('div');
-    String(b.prompt || '').split('\n').forEach(function (line) {
+    var _lines = String(b.prompt || '').split('\n');
+    var _ops = _lines.length >= 4 && _lines.every(function (l) { return /^[\d\s+\-×x*÷/=.,]+(?:_{2,}|\{\d*\})\s*$/.test(l.trim()); });
+    if (_ops) body.classList.add('ops-grid');
+    _lines.forEach(function (line) {
       /* la virgule colle au nombre qui la precede */
       line = String(line).replace(/\s+([,\u060C])\s*/g, '$1 ');
       var sp = splitShapes(line);
@@ -113,7 +120,7 @@
 
   /* ---------------- choice (one answer) ---------------- */
   R.choice = function (b, st, onChange) {
-    var wrap = el('div'), opts = el('div', 'opts' + (b.row ? ' one-row' : ''));
+    var wrap = el('div'), opts = el('div', 'opts' + (b.row ? ' one-row' : '') + ((b.options||[]).length<=4 && (b.options||[]).every(function(o){return String(o).length<=22;}) ? ' opts-short' : ''));
     var dir = b.dir || (FR() ? 'ltr' : 'rtl');
     var list = b.fixed ? (b.options || []).slice() : shuffle(b.options);
     list.forEach(function (o, i) {
@@ -122,7 +129,9 @@
       btn.dir = dir;
       var k = el('span', 'key', ((dir === 'ltr' || FR()) ? String.fromCharCode(65 + i) : (LTR_LETTERS[i] || String(i + 1))));
       btn.appendChild(k);
-      btn.appendChild(el('span', null, o));
+      var _osp = el('span', /[\u0600-\u06FF]/.test(String(o)) ? null : 'ltr-opt', o);
+      if (_osp.className) _osp.dir = 'ltr';
+      btn.appendChild(_osp);
       btn.onclick = function () {
         if (st.locked) return;
         st.value = o;
@@ -152,7 +161,7 @@
 
   /* ---------------- multi (several answers, good-bad) ---------------- */
   R.multi = function (b, st, onChange) {
-    var wrap = el('div'), opts = el('div', 'opts');
+    var wrap = el('div'), opts = el('div', 'opts' + ((b.options||[]).length<=4 && (b.options||[]).every(function(o){return String(o).length<=22;}) ? ' opts-short' : ''));
     var dir = b.dir || 'rtl';
     st.pick = st.pick || [];
     shuffle(b.options).forEach(function (o, i) {
@@ -206,22 +215,89 @@
   /* b.prompt uses {} or {0},{1}... ; b.answers is a list of strings */
   R.fill = function (b, st, onChange) {
     var wrap = el('div');
+    var _fl = String(b.prompt || '').split('\n');
+    var _isOps = _fl.length >= 4 && _fl.every(function (l) { return /^[\d\s+\-\u00D7x*\u00F7/=.,]+(?:_{2,}|\{\d*\})\s*$/.test(l.trim()); });
+    if (_isOps) wrap.classList.add('ops-grid');
+    /* نصف/ضعف العدد هو ___ : خانات الأجوبة مصطفة خانة تحت خانة أيضًا */
+    var _isMentalTxt = !_isOps && _fl.length >= 1 && _fl.length <= 3 && _fl.every(function (l) {
+      return /^(?:ضِعْفُ|ضعف|نِصْفُ|نصف)\s+العدد\s+\d+\s+هو\s*(?:_{2,}|\{\d*\})\s*$/.test(l.trim());
+    });
+    if (_isMentalTxt) wrap.classList.add('mental-lines');
     st.vals = st.vals || [];
     var inputs = [];
     var idx = 0;
-    String(b.prompt || '').split('\n').forEach(function (line) {
+    function makeInput() {
+      var k = idx++;
+      var inp = el('input', 'blank-in ltr');
+      inp.type = 'text';
+      inp.inputMode = b.numeric === false ? 'text' : 'numeric';
+      inp.autocomplete = 'off';
+      inp.setAttribute('aria-label', (FR() ? 'Champ ' : 'الفراغ ') + (k + 1));
+      inp.dataset.k = k;
+      inp.value = st.vals[k] == null ? '' : st.vals[k];
+      inp.oninput = (function (kk, node) {
+        return function () { st.vals[kk] = node.value; onChange(); };
+      })(k, inp);
+      inputs.push(inp);
+      return inp;
+    }
+    var _barLines = _fl.map(function (l) { return l.split(/\{\d*\}|_{2,}/); });
+    if (_fl.length === 3 && _barLines.every(function (x) { return x.length === 2; }) &&
+        /الكل/.test(_barLines[0][0]) && /الجزء/.test(_barLines[1][0]) && /الجزء/.test(_barLines[2][0])) {
+      var bm0 = el('div', 'bar-model');
+      bm0.dir = 'rtl';
+      _barLines.forEach(function (x, i) {
+        var cell = el('div', 'bar-cell' + (i === 0 ? ' bar-whole' : ''));
+        cell.appendChild(el('span', 'bar-lab', x[0].trim()));
+        cell.appendChild(makeInput());
+        bm0.appendChild(cell);
+      });
+      wrap.appendChild(bm0);
+    } else String(b.prompt || '').split('\n').forEach(function (line) {
       line = String(line).replace(/\s+([,\u060C])\s*/g, '$1 ');
       var parts = line.split(/\{\d*\}|_{2,}/);
+      /* مخطط الكل/الجزء: الكل شريط كامل العرض والجزآن تحته، يملأ البطاقة
+         بدل خانات مكدسة في طرف وفراغ ضخم مقابله */
+      if (parts.length === 4 && /الكل/.test(parts[0]) && /الجزء/.test(parts[1]) && /الجزء/.test(parts[2])) {
+        var bm = el('div', 'bar-model');
+        bm.dir = 'rtl';
+        for (var bi2 = 0; bi2 < 3; bi2++) {
+          var cell = el('div', 'bar-cell' + (bi2 === 0 ? ' bar-whole' : ''));
+          cell.appendChild(el('span', 'bar-lab', parts[bi2].trim()));
+          cell.appendChild(makeInput());
+          bm.appendChild(cell);
+        }
+        wrap.appendChild(bm);
+        return;
+      }
       var row = el('div', 'eq-row');
       var arabic = /[\u0600-\u06FF]/.test(line);
-      row.dir = b.dir || (arabic ? 'rtl' : 'ltr');
+      /* تحويل/قياس بلا حروف عربية يُقرأ LTR: 28 m = [خانة] cm،
+         الخانة قبل الوحدة و= ملتصقة، لا تنعكس بـ dir rtl في البيانات */
+      row.dir = (_isOps || !arabic) ? 'ltr' : (b.dir || 'rtl');
+      if (/بالحروف/.test(line)) row.classList.add('letters-row');
+      /* الكتابة العشرية: العملية و= والخانة في سطر واحد مرتب */
+      if (/بالكتابة العشرية/.test(line)) row.classList.add('decimal-row');
+      if (/الجزء الصحيح|الجزء العشري|قيمة الرقم|أقرّب|أُقَرِّبُ|في العدد/.test(line)) row.classList.add('big-num-row');
+      if (/(?:_{2,}|\{\d*\})\s*(?:cm²|m²|cm|mm|km|kg|m|g)\b/.test(line)) row.classList.add('unit-row');
       if (!parts.some(function (x) { return String(x).trim(); })) row.classList.add('solo-blank');
       var rowTxt = parts.join('').trim();
       if (/[0-9\u0660-\u0669]/.test(rowTxt) && rowTxt.length <= 30) row.classList.add('oneline');
       if (FR() && rowTxt.length <= 34) row.classList.add('oneline');
       if (parts.length > 2) row.classList.add('multi');
+      if (_isOps && parts.length === 2) row.classList.add('op-line');
+      if (_isMentalTxt && parts.length === 2) row.classList.add('mental-line');
       parts.forEach(function (part, i) {
-        if (part) row.appendChild(el('span', /^[,\u060C;\u061B]/.test(part) ? 'punct' : null, part));
+        if (part && _isOps && i === 0) {
+          /* العملية وعلامة = في عمودين ثابتين: = وحدة تحت وحدة */
+          var _eqm = /^(.*?)\s*(=)\s*$/.exec(part);
+          if (_eqm) {
+            row.appendChild(el('span', 'op-expr', _eqm[1].trim()));
+            row.appendChild(el('span', 'op-eq', '='));
+          } else row.appendChild(el('span', 'op-expr', part.trim()));
+        } else if (part && _isMentalTxt && i === 0) {
+          row.appendChild(el('span', 'mental-txt', part.trim()));
+        } else if (part) row.appendChild(el('span', /^[,\u060C;\u061B]/.test(part) ? 'punct' : null, part));
         if (i < parts.length - 1) {
           var k = idx++;
           var inp = el('input', 'blank-in ltr');
@@ -299,12 +375,21 @@
     if (b.unit) wrap.appendChild(el('div', 'muted', b.unit));
     function ok1(v, a) {
       if (v == null || String(v).trim() === '') return false;
+      if (String(a).includes('|')) return String(a).split('|').some(function (x) { return ok1(v, x.trim()); });
+      if (String(a).includes('|')) return String(a).split('|').some(function (x) { return ok1(v, x.trim()); });
+      if (String(a).includes('|')) return String(a).split('|').some(function (x) { return ok1(v, x.trim()); });
       if (b.numeric === false) return norm(v) === norm(a) || normLatin(v) === normLatin(a);
       return String(v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\s/g, '') === String(a);
     }
     var inst = {
       el: wrap,
       credit: function () {
+        if (inputs.length === 1 && b.answers.length > 1)
+          return b.answers.some(function (a) { return ok1(st.vals[0], a); }) ? 1 : 0;
+        if (inputs.length === 1 && b.answers.length > 1)
+          return b.answers.some(function (a) { return ok1(st.vals[0], a); }) ? 1 : 0;
+        if (inputs.length === 1 && b.answers.length > 1)
+          return b.answers.some(function (a) { return ok1(st.vals[0], a); }) ? 1 : 0;
         var ws = b.weights || b.answers.map(function () { return 1; });
         var tot = 0, got = 0;
         b.answers.forEach(function (a, i) {
@@ -318,13 +403,16 @@
       mark: function () {
         inputs.forEach(function (inp, i) {
           inp.disabled = true;
-          inp.classList.add(ok1(st.vals[i], b.answers[i]) ? 'ok' : 'no');
+          var good = (inputs.length === 1 && b.answers.length > 1)
+            ? b.answers.some(function (a) { return ok1(st.vals[0], a); }) : ok1(st.vals[i], b.answers[i]);
+          inp.classList.add(good ? 'ok' : 'no');
         });
       },
-      fix: function () { return (FR() ? 'Réponse : ' : 'الجواب: ') + b.answers.join(' · '); }
+      fix: function () { return (FR() ? 'Réponse : ' : 'الجواب: ') +
+        ((inputs.length === 1 && b.answers.length > 1) ? b.answers[0] : b.answers.map(function (a) { return String(a).split('|')[0]; }).join(' · ')); }
     };
     var numericFill = inputs.length && !(b.bank && b.bank.length) &&
-      b.answers.every(function (a) { return /^[\d.,\u0660-\u0669]+$/.test(String(a).trim()); });
+      b.answers.every(function (a) { return String(a).split('|').every(function (x) { return /^[\d.,\u0660-\u0669]+$/.test(x.trim()); }); });
     if (numericFill) {
       var groups = b.answers.map(function (a, i) {
         return { inputs: inputs[i] ? [inputs[i]] : [], answer: String(a) };
@@ -337,9 +425,96 @@
   };
 
   /* ---------------- select (one row, tap the right word) ---------------- */
+
+  /* ---- مقارنة الأعداد: شريط علامات واحد مشترك للتمرين كله ----
+     التلميذ يحدد خانة المقارنة ثم يضغط = أو < أو > فتوضع فيها،
+     ثم تنتقل الخانة المحددة تلقائيًا إلى الخانة الفارغة التالية. */
+  var cmpSlots = [], cmpActive = null;
+  function cmpPaintActive() {
+    cmpSlots.forEach(function (s) {
+      if (s.box) s.box.classList.toggle('active', s === cmpActive);
+    });
+  }
+  R.isCompareSelect = function (b) {
+    if (!b || b.t !== 'select') return false;
+    var opts = (b.options || []).map(String);
+    return opts.length === 3 && ['<', '=', '>'].every(function (x) { return opts.indexOf(x) >= 0; }) &&
+      /^\s*[\d\s.,]+_{2,}[\d\s.,]+\s*$/.test(String(b.prompt || ''));
+  };
+  R.cmpRegister = function (slot) {
+    cmpSlots.push(slot);
+    if (!cmpActive) cmpActive = slot;
+    cmpPaintActive();
+  };
+  R.cmpActivate = function (slot) { cmpActive = slot; cmpPaintActive(); };
+  R.cmpPlace = function (sym) {
+    var slot = cmpActive;
+    if (!slot || slot.locked()) slot = cmpSlots.filter(function (s) { return !s.locked() && !s.value(); })[0];
+    if (!slot) return;
+    slot.set(sym);
+    var next = cmpSlots.filter(function (s) { return !s.locked() && !s.value(); })[0];
+    cmpActive = next || slot;
+    cmpPaintActive();
+  };
+  R.cmpRail = function () {
+    cmpSlots = []; cmpActive = null;
+    var rail = el('div', 'cmp-rail');
+    rail.setAttribute('aria-label', 'علامات المقارنة');
+    rail.appendChild(el('span', 'cmp-rail-lab', 'حدّد الخانة ثم اضغط العلامة:'));
+    ['=', '<', '>'].forEach(function (sym) {
+      var btn = el('button', 'cmp-sym cmp-rail-btn', sym);
+      btn.type = 'button'; btn.dir = 'ltr';
+      btn.setAttribute('aria-label', 'علامة ' + sym);
+      btn.onclick = function () { R.cmpPlace(sym); };
+      rail.appendChild(btn);
+    });
+    return rail;
+  };
   R.select = function (b, st, onChange) {
+    if (R.isCompareSelect(b)) {
+      var cwrap = el('div', 'cmp');
+      var crow = el('div', 'cmp-row');
+      var cparts = String(b.prompt).split(/_{2,}/);
+      crow.appendChild(el('span', 'cmp-num', (cparts[0] || '').trim()));
+      var cbox = el('button', 'cmp-box' + (st.value ? ' filled' : ''), st.value || '؟');
+      cbox.type = 'button'; cbox.dir = 'ltr';
+      cbox.setAttribute('aria-label', 'خانة المقارنة — حدّدها ثم اضغط العلامة في الأعلى');
+      var cslot = {
+        box: cbox,
+        value: function () { return st.value; },
+        locked: function () { return !!st.locked; },
+        set: function (sym) {
+          if (st.locked) return;
+          st.value = sym;
+          cbox.textContent = sym;
+          cbox.classList.add('filled');
+          onChange();
+        }
+      };
+      cbox.onclick = function () { if (!st.locked) R.cmpActivate(cslot); };
+      R.cmpRegister(cslot);
+      crow.appendChild(cbox);
+      crow.appendChild(el('span', 'cmp-num', (cparts[1] || '').trim()));
+      cwrap.appendChild(crow);
+      return {
+        el: cwrap,
+        credit: function () { return st.value === b.answer ? 1 : 0; },
+        answered: function () { return !!st.value; },
+        mark: function () {
+          st.locked = true;
+          cbox.disabled = true;
+          cbox.textContent = b.answer;
+          cbox.classList.remove('active');
+          cbox.classList.add('filled', st.value === b.answer ? 'ok' : 'no');
+        },
+        fix: function () { return st.value === b.answer ? '' : (FR() ? 'Réponse : ' : 'الجواب: ') + b.answer; }
+      };
+    }
     var wrap = el('div');
-    var lbl = el('div', 'lbl', b.prompt || '');
+    var lbl = el('div', 'lbl cmp-lbl');
+    /* بلا فراغ في النص: العنوان في رأس البطاقة يكفي، لا تكرار داخل الجسم */
+    if (!/_{2,}|\{\d*\}/.test(b.prompt || '')) lbl.style.display = 'none';
+    lbl.innerHTML = esc(b.prompt || '').replace(/_{2,}/g, '<span class="cmp-blank">؟</span>');
     lbl.dir = b.dir || 'rtl';
     var row = el('div', 'opt-chips');
     var btns = [];
@@ -538,16 +713,21 @@
 
     if (b.scene) {
       /* une seule image d'objets numerotes : le numero se touche, puis le mot */
-      var sc = el('div', 'link-scene');
+      var sc = el('div', 'link-scene' + (b.pins ? ' has-pins' : ''));
+      if (b.pins) grid.classList.add('has-pins');
       var sw = el('div', 'link-scene-wrap');
       var sim = el('img', 'link-scene-img');
       sim.src = b.scene; sim.alt = '';
       sw.appendChild(sim);
       sc.appendChild(sw);
       (b.left || []).forEach(function (t, i) {
-        var btn = el('button', 'lnum', String(t));
+        var btn = el('button', 'lnum' + (b.pins && b.pins[i] ? ' pin' : ''), String(t));
         btn.type = 'button';
-        btn.style.left = (12.5 + i * 25) + '%';
+        if (b.pins && b.pins[i]) {
+          /* العلامة المرقمة فوق العضو نفسه في الصورة */
+          btn.style.left = b.pins[i].x + '%';
+          btn.style.top = b.pins[i].y + '%';
+        } else btn.style.left = (12.5 + i * 25) + '%';
         btn.onclick = function () {
           if (st.locked) return;
           st.sel = st.sel === i ? null : i;
@@ -636,10 +816,17 @@
              sous la rangee de numeros pour ne jamais la barrer */
           x1 = A.left + A.width / 2 - box.left;
           y1 = A.bottom + 3 - box.top;
-          x2 = (rightFirst ? B.right : B.left) - box.left;
-          y2 = B.top + B.height / 2 - box.top;
-          mx = (x1 + x2) / 2;
-          d = 'M' + x1 + ' ' + y1 + ' C' + mx + ' ' + (y1 + 22) + ' ' + (x2 - 26) + ' ' + y2 + ' ' + x2 + ' ' + y2;
+          if (b.pins) {
+            /* خط وصل نيشان من الرقم فوق العضو إلى بطاقة الاسم تحت الصورة */
+            x2 = B.left + B.width / 2 - box.left;
+            y2 = B.top - 2 - box.top;
+            d = 'M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + (y1 + 34) + ' ' + x2 + ' ' + (y2 - 34) + ' ' + x2 + ' ' + y2;
+          } else {
+            x2 = (rightFirst ? B.right : B.left) - box.left;
+            y2 = B.top + B.height / 2 - box.top;
+            mx = (x1 + x2) / 2;
+            d = 'M' + x1 + ' ' + y1 + ' C' + mx + ' ' + (y1 + 22) + ' ' + (x2 - 26) + ' ' + y2 + ' ' + x2 + ' ' + y2;
+          }
         } else {
           x1 = (rightFirst ? A.left : A.right) - box.left;
           x2 = (rightFirst ? B.right : B.left) - box.left;
@@ -648,7 +835,7 @@
           mx = (x1 + x2) / 2;
           d = 'M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2;
         }
-        var good = st.marked ? (b.answer[i] === j) : null;
+        var good = st.marked ? (b.right[j] === b.right[b.answer[i]]) : null;
         var col = st.marked ? (good ? '#1e9e5a' : '#d6455d') : 'currentColor';
         var path = document.createElementNS(NS, 'path');
         path.setAttribute('d', d);
@@ -683,7 +870,7 @@
       redraw: drawArrows,
       credit: function () {
         var good = 0;
-        b.answer.forEach(function (j, i) { if (st.map[i] === j) good++; });
+        b.answer.forEach(function (j, i) { if (st.map[i] != null && b.right[st.map[i]] === b.right[j]) good++; });
         return good / b.answer.length;
       },
       answered: function () { return Object.keys(st.map).length > 0; },
@@ -691,7 +878,7 @@
         st.marked = true;
         st.sel = null;
         lefts.forEach(function (btn, i) {
-          var ok = st.map[i] === b.answer[i];
+          var ok = st.map[i] != null && b.right[st.map[i]] === b.right[b.answer[i]];
           btn.classList.add(ok ? 'done' : 'bad');
           btn.classList.remove('sel');
         });
